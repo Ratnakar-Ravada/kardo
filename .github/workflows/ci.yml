@@ -1,15 +1,12 @@
 name: Android checks
 on:
-  push:
-    branches: [dev, main]
-  pull_request:
-    branches: [dev, main]
   workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   android:
+    if: github.repository == 'Ratnakar-Ravada/kardo' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     container:
@@ -20,3 +17,5 @@ jobs:
           persist-credentials: false
       - name: Test, lint and compile device tests
         run: ./gradlew --no-daemon --max-workers=2 testDebugUnitTest lintDebug assembleDebugAndroidTest
+      - name: Verify the merged app stays offline
+        run: python3 tools/ci/verify-offline.py app/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml

@@ -29,7 +29,13 @@ object CardShareSheet {
         Field("tier", "Tier"),
     )
 
-    fun label(key: String): String = fields.firstOrNull { it.key == key }?.title.orEmpty()
+    fun fieldsFor(card: CardRecord): List<Field> = fields + card.securityGrid.keys.sorted()
+        .map { "grid:$it" }
+        .filter { value(card, it).isNotEmpty() }
+        .map { Field(it, label(it)) }
+
+    fun label(key: String): String = fields.firstOrNull { it.key == key }?.title
+        ?: gridLetter(key)?.let { "Grid $it" }.orEmpty()
 
     fun value(card: CardRecord, key: String): String = when (key) {
         "number" -> card.number
@@ -43,15 +49,20 @@ object CardShareSheet {
         "cardType" -> card.cardType
         "network" -> card.network
         "tier" -> card.tier
-        else -> ""
+        else -> gridLetter(key)?.let { card.securityGrid[it] }
+            ?.takeIf { it.length in 1..4 && it.all { digit -> digit in '0'..'9' } }.orEmpty()
     }
 
-    fun text(card: CardRecord, selectedKeys: Set<String>): String = fields
+    private fun gridLetter(key: String): String? = key.takeIf {
+        it.length == 6 && it.startsWith("grid:") && it.last() in 'A'..'Z'
+    }?.takeLast(1)
+
+    fun text(card: CardRecord, selectedKeys: Set<String>): String = fieldsFor(card)
         .filter { it.key in selectedKeys && value(card, it.key).isNotBlank() }
         .joinToString("\n") { field -> "${field.title} · ${value(card, field.key)}" }
 
     fun show(activity: AppCompatActivity, card: CardRecord, onShare: (Set<String>) -> Unit): Dialog {
-        val available = fields.filter { value(card, it.key).isNotBlank() }
+        val available = fieldsFor(card).filter { value(card, it.key).isNotBlank() }
         val selected = available.mapTo(linkedSetOf()) { it.key }
         val body = activity.column().apply { pad(4, 8) }
         body.addView(activity.label("Choose the details to share. The selected app receives readable text.", 14f, Palette.muted))

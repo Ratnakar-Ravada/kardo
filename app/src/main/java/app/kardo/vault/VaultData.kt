@@ -7,6 +7,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.InputStreamReader
 import java.util.Collections
+import java.util.TreeMap
 import java.util.UUID
 
 data class CardRecord(
@@ -23,6 +24,7 @@ data class CardRecord(
     val cardType: String = "",
     val network: String = "",
     val tier: String = "",
+    val securityGrid: Map<String, String> = emptyMap(),
 ) {
     override fun toString(): String = "CardRecord(redacted)"
 }
@@ -66,6 +68,12 @@ object CardValidation {
 
     fun isValidCvv(cvv: String): Boolean = cvv.isEmpty() || cvvPattern.matches(cvv)
 
+    fun isValidSecurityGrid(grid: Map<String, String>): Boolean =
+        grid.size <= 26 && grid.all { (letter, value) ->
+            letter.length == 1 && letter[0] in 'A'..'Z' &&
+                value.length in 1..4 && value.all { it in '0'..'9' }
+        }
+
     private val expiryPattern = Regex("(?:0[1-9]|1[0-2])/[0-9]{2}")
     private val cvvPattern = Regex("[0-9]{3,4}")
 }
@@ -74,7 +82,7 @@ internal object VaultDataCodec {
     const val MAX_CARDS = 1_000
     const val MAX_PAYLOAD_BYTES = 4 * 1024 * 1024
     private val metadataFields = setOf("bank", "product", "cardType", "network", "tier")
-    private val cardFields = setOf("id", "number", "expiry", "holder", "label", "owner", "color", "cvv") + metadataFields
+    private val cardFields = setOf("id", "number", "expiry", "holder", "label", "owner", "color", "cvv", "securityGrid") + metadataFields
     private const val MAX_CUSTOM_OPTIONS = 500
 
     fun snapshot(data: VaultData): VaultData {
@@ -84,13 +92,14 @@ internal object VaultDataCodec {
             require(CardValidation.isValidNumber(number)) { "Invalid card number." }
             require(card.expiry.isEmpty() || CardValidation.isValidExpiry(card.expiry)) { "Invalid card expiry." }
             require(CardValidation.isValidCvv(card.cvv)) { "Invalid security code." }
+            require(CardValidation.isValidSecurityGrid(card.securityGrid)) { "Invalid security grid." }
             val textFields = listOf(card.holder, card.label, card.owner, card.bank, card.product,
                 card.cardType, card.network, card.tier)
             require(textFields.all { it.length <= CardValidation.MAX_TEXT_LENGTH }) { "Card text is too long." }
             require(runCatching { UUID.fromString(card.id).toString() }.getOrNull() == card.id) {
                 "Invalid card identifier."
             }
-            card.copy(number = number)
+            card.copy(number = number, securityGrid = Collections.unmodifiableMap(TreeMap(card.securityGrid)))
         }
         val ids = cards.mapTo(HashSet()) { it.id }
         require(ids.size == cards.size && (data.favoriteId == null || data.favoriteId in ids)) {
@@ -126,6 +135,9 @@ internal object VaultDataCodec {
                 put("cardType", card.cardType)
                 put("network", card.network)
                 put("tier", card.tier)
+                put("securityGrid", JSONObject().apply {
+                    card.securityGrid.toSortedMap().forEach { (letter, value) -> put(letter, value) }
+                })
             })
         }
         val options = JSONObject()
@@ -178,11 +190,15 @@ internal object VaultDataCodec {
     private fun readCard(reader: JsonReader): CardRecord {
         val fields = HashMap<String, String>()
         var color: Int? = null
+        var securityGrid: Map<String, String>? = null
         reader.beginObject()
         while (reader.hasNext()) {
             val name = reader.nextName()
             check(name in cardFields)
-            if (name == "color") {
+            if (name == "securityGrid") {
+                check(securityGrid == null)
+                securityGrid = readSecurityGrid(reader)
+            } else if (name == "color") {
                 check(color == null && reader.peek() == JsonToken.NUMBER)
                 color = reader.nextInt()
             } else {
@@ -205,7 +221,24 @@ internal object VaultDataCodec {
             // Infer only for the original schema. A newer record's explicit empty choice is retained.
             network = fields["network"] ?: CardCatalog.detect(fields.getValue("number")).network,
             tier = fields["tier"].orEmpty(),
+            securityGrid = securityGrid.orEmpty(),
         )
+    }
+
+    private fun readSecurityGrid(reader: JsonReader): Map<String, String> {
+        val grid = linkedMapOf<String, String>()
+        reader.beginObject()
+        while (reader.hasNext()) {
+            check(grid.size < 26)
+            val letter = reader.nextName()
+            check(letter !in grid)
+            val value = readString(reader)
+            check(letter.length == 1 && letter[0] in 'A'..'Z' &&
+                value.length in 1..4 && value.all { it in '0'..'9' })
+            grid[letter] = value
+        }
+        reader.endObject()
+        return grid
     }
 
     private fun readOptions(reader: JsonReader): Map<String, List<String>> {

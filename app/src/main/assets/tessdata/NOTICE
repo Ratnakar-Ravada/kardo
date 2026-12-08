@@ -1,0 +1,9 @@
+Kardo bundles the English tessdata_best LSTM recognition model, version 4.1.0.
+Upstream: Tesseract OCR contributors. License: Apache License 2.0 (see LICENSE).
+Source: https://github.com/tesseract-ocr/tessdata_best/tree/4.1.0
+Artifact: https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/4.1.0/eng.traineddata
+Size: 15400601 bytes
+SHA-256: 8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba
+
+The unmodified model is bundled at build time. Recognition runs locally through
+Tesseract4Android 4.9.0 / Tesseract 5.5.1. No runtime model download is used.

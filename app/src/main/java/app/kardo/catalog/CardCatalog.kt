@@ -33,6 +33,10 @@ data class CardSuggestions(
 
 /** Bundled suggestions only. No card number or scan is sent to a lookup service. */
 object CardCatalog {
+    private val signatureBoilerplate = Regex(
+        "\\b(?:(?:authori[sz]ed|card ?holder(?: s)?|card ?member(?: s)?|customer|your) signature|" +
+            "signature (?:panel|strip|box|of (?:the )?card ?holder))\\b",
+    )
     private val banks = listOf(
         "American Express", "AU Small Finance Bank", "Axis Bank", "Bandhan Bank", "Bank of Baroda",
         "Bank of India", "Bank of Maharashtra", "Barclays", "Canara Bank", "Capital One", "Chase",
@@ -108,7 +112,12 @@ object CardCatalog {
         }.orEmpty()
         val product = longestMatch(text, products)
         val type = longestMatch(text, types)
-        val tier = longestMatch(text, tiers)
+        // A debit-card back nearly always says "authorised signature". Require the printed
+        // variant phrase on one OCR line, rather than combining a Visa logo with that instruction.
+        val hasVisaSignature = ocrText.lineSequence().any { line ->
+            containsPhrase(signatureBoilerplate.replace(normalizeText(line), " "), "visa signature")
+        }
+        val tier = longestMatch(text, if (hasVisaSignature) tiers else tiers.filterNot { it == "Signature" })
         val textNetwork = longestMatch(text, networks + "Amex").let {
             if (it == "Amex") "American Express" else it
         }

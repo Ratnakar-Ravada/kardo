@@ -2,10 +2,17 @@ package app.kardo
 
 import android.Manifest
 import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.graphics.Rect
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.view.WindowManager
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import android.provider.Settings
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -15,6 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.xmlpull.v1.XmlPullParser
+import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class AppPrivacyTest {
@@ -51,6 +59,39 @@ class AppPrivacyTest {
                 assertTrue(activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
             }
         }
+    }
+
+    @Test
+    fun offlineLandingOpensOnlyKardosAppSettings() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val opened = AtomicReference<Intent>()
+        val monitor = object : Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+                if (intent.action != Settings.ACTION_APPLICATION_DETAILS_SETTINGS) return null
+                opened.set(Intent(intent))
+                return Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null)
+            }
+        }
+        instrumentation.addMonitor(monitor)
+        try {
+            val intent = checkNotNull(context.packageManager.getLaunchIntentForPackage(context.packageName))
+            ActivityScenario.launch<Activity>(intent).use { scenario ->
+                scenario.onActivity { activity ->
+                    val views = descendants(activity.window.decorView).filterIsInstance<TextView>().toList()
+                    val title = views.single { it.text.toString() == context.getString(R.string.offline_assurance_title) }
+                    assertTrue(title.getGlobalVisibleRect(Rect()))
+                    views.single { it.text.toString() == context.getString(R.string.offline_assurance_settings) }.performClick()
+                }
+                assertEquals("package:${context.packageName}", opened.get()?.dataString)
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
+    }
+
+    private fun descendants(view: View): Sequence<View> = sequence {
+        yield(view)
+        if (view is ViewGroup) for (index in 0 until view.childCount) yieldAll(descendants(view.getChildAt(index)))
     }
 
     @Test

@@ -10,7 +10,8 @@ import kotlin.math.ceil
 import kotlin.math.floor
 
 internal object CardImage {
-    private const val MAX_DECODE_DIMENSION = 1_600
+    // Retain 1920 px stills; the old limit sampled them down to 960 px before OCR.
+    private const val MAX_DECODE_DIMENSION = 2_048
     private const val MAX_JPEG_BYTES = 12 * 1024 * 1024
 
     fun decode(image: ImageProxy, guide: RectF): Bitmap? {
@@ -67,4 +68,69 @@ internal object CardImage {
         options.inPreferredConfig = Bitmap.Config.ARGB_8888
         return BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, options)
     }
+    /** One bounded, in-memory retry image. Row buffers avoid a full-size pixel array. */
+    fun contrastForOcr(image: Bitmap, cancelled: () -> Boolean): Bitmap? {
+        if (cancelled()) return null
+        val longest = maxOf(image.width, image.height)
+        val scale = (1_400f / longest).coerceIn(1f, 2f).coerceAtMost(1_900f / longest)
+        val width = (image.width * scale).toInt().coerceAtLeast(1)
+        val height = (image.height * scale).toInt().coerceAtLeast(1)
+        val scaled = if (width == image.width && height == image.height) image else
+            Bitmap.createScaledBitmap(image, width, height, true)
+        var enhanced: Bitmap? = null
+        try {
+            val histogram = IntArray(256)
+            val row = IntArray(width)
+            var samples = 0
+            for (y in 0 until height step 4) {
+                if (cancelled()) return null
+                scaled.getPixels(row, 0, width, 0, y, width, 1)
+                for (x in 0 until width step 4) {
+                    histogram[luminance(row[x])]++
+                    samples++
+                }
+            }
+            fun percentile(target: Int): Int {
+                var count = 0
+                for (value in histogram.indices) {
+                    count += histogram[value]
+                    if (count >= target.coerceAtLeast(1)) return value
+                }
+                return 255
+            }
+            var low = percentile(samples / 200)
+            var high = percentile(samples * 199 / 200)
+            if (high - low < 32) {
+                low = 0
+                high = 255
+            }
+            val invert = percentile(samples / 2) < 128
+            val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            enhanced = result
+            for (y in 0 until height) {
+                if (cancelled()) {
+                    result.recycle()
+                    enhanced = null
+                    return null
+                }
+                scaled.getPixels(row, 0, width, 0, y, width, 1)
+                for (x in row.indices) {
+                    var value = ((luminance(row[x]) - low) * 255 / (high - low)).coerceIn(0, 255)
+                    if (invert) value = 255 - value
+                    row[x] = (0xff shl 24) or (value shl 16) or (value shl 8) or value
+                }
+                result.setPixels(row, 0, width, 0, y, width, 1)
+            }
+            return result
+        } catch (failure: Throwable) {
+            enhanced?.recycle()
+            throw failure
+        } finally {
+            if (scaled !== image) scaled.recycle()
+        }
+    }
+
+    private fun luminance(pixel: Int): Int =
+        (77 * ((pixel ushr 16) and 255) + 150 * ((pixel ushr 8) and 255) +
+            29 * (pixel and 255)) ushr 8
 }

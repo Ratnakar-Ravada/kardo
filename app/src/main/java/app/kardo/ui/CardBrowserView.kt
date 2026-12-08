@@ -49,6 +49,7 @@ class CardBrowserView(
     private var submitted = !compact
     private var cleared = false
     private var dialog: Dialog? = null
+    private val activeGridViews = mutableSetOf<SecurityGridView>()
     private val results = activity.column()
     private val resultAdapter = ResultsAdapter()
     private val resultList = RecyclerView(activity).apply {
@@ -208,8 +209,10 @@ class CardBrowserView(
         filters.clear()
         search.text?.clear()
         results.removeAllViews()
-        resultAdapter.submitList(emptyList())
+        activeGridViews.forEach { it.clear() }
+        activeGridViews.clear()
         resultList.adapter = null
+        resultAdapter.submitList(null)
         resultList.recycledViewPool.clear()
         summary.text = ""
     }
@@ -311,6 +314,7 @@ class CardBrowserView(
                 is HeadingHolder -> holder.title.text = (getItem(position) as ResultRow.Heading).title
                 is CardHolder -> holder.bind((getItem(position) as ResultRow.Card).card)
                 is DetailHolder -> {
+                    clearResultView(holder.container)
                     holder.container.removeAllViews()
                     holder.container.addView(detailedResult((getItem(position) as ResultRow.Card).card))
                 }
@@ -320,7 +324,10 @@ class CardBrowserView(
         override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
             when (holder) {
                 is CardHolder -> holder.clear()
-                is DetailHolder -> holder.container.removeAllViews()
+                is DetailHolder -> {
+                    clearResultView(holder.container)
+                    holder.container.removeAllViews()
+                }
             }
             super.onViewRecycled(holder)
         }
@@ -359,7 +366,7 @@ class CardBrowserView(
             title.text = CardQuery.displayName(card)
             classification.text = listOf(card.bank, card.network, card.tier)
                 .filter(String::isNotBlank).joinToString(" · ").ifBlank { "Card" }
-            number.text = "••••  ${card.number.takeLast(4)}${if (card.cardType.isBlank()) "" else "  ·  ${card.cardType}"}"
+            number.text = "••••  ${card.number.takeLast(4)}${if (card.cardType.isBlank()) "" else "  ·  ${card.cardType}"}${if (card.securityGrid.isEmpty()) "" else "  ·  Grid"}"
             share.contentDescription = "Share ${CardQuery.displayName(card)}, ending ${card.number.takeLast(4)}"
             line.contentDescription = "Open ${CardQuery.displayName(card)}, ending ${card.number.takeLast(4)}"
         }
@@ -404,6 +411,62 @@ class CardBrowserView(
         addView(shortFields)
         addView(copyLine(card, "holder", "Name on card", card.holder))
         addView(copyLine(card, "label", "Nickname", card.label))
+        if (card.securityGrid.isNotEmpty()) {
+            addSpace(8)
+            addView(securityGridChooser(card), LayoutParams(-1, -2))
+        }
+    }
+
+    private fun securityGridChooser(card: CardRecord): View = activity.column().apply {
+        val body = activity.column().apply { visibility = View.GONE }
+        var openedGrid: SecurityGridView? = null
+        lateinit var toggle: MaterialButton
+        val title = "Security grid · ${card.securityGrid.size} ${if (card.securityGrid.size == 1) "cell" else "cells"}"
+        toggle = button(title) {
+            val visible = openedGrid
+            if (visible == null) {
+                val grid = SecurityGridView(activity, card.securityGrid, masked = true) { letter ->
+                    onCopy(card.id, "grid:$letter")
+                }
+                openedGrid = grid
+                activeGridViews += grid
+                body.removeAllViews()
+                body.addSpace(10)
+                body.addView(activity.label("Choose a letter. Authenticate to copy its value.", 12f, Palette.muted))
+                body.addSpace(10)
+                body.addView(grid, LayoutParams(-1, -2))
+                body.visibility = View.VISIBLE
+                toggle.text = "Hide security grid"
+                toggle.stateDescription = "Expanded"
+            } else {
+                visible.clear()
+                activeGridViews -= visible
+                openedGrid = null
+                body.removeAllViews()
+                body.visibility = View.GONE
+                toggle.text = title
+                toggle.stateDescription = "Collapsed"
+            }
+        }.apply {
+            contentDescription = "Choose a security grid letter for card ending ${card.number.takeLast(4)}, ${card.securityGrid.size} cells"
+            stateDescription = "Collapsed"
+        }
+        addView(toggle, LayoutParams(-1, -2))
+        addView(body, LayoutParams(-1, -2))
+    }
+
+    private fun clearResultView(view: View) {
+        if (view is SecurityGridView) {
+            activeGridViews -= view
+            view.clear()
+        } else if (view is ViewGroup) {
+            for (index in 0 until view.childCount) clearResultView(view.getChildAt(index))
+        }
+        view.setOnClickListener(null)
+        view.isClickable = false
+        view.setOnTouchListener(null)
+        view.contentDescription = null
+        if (view is TextView) view.text = ""
     }
 
     private fun copyLine(card: CardRecord, key: String, title: String, value: String): View = activity.row().apply {
