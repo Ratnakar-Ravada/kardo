@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_assurance_title">No internet. No uploads.</string>
+    <string name="offline_assurance_body">Your wallet and scans stay on this device. No account, cloud sync or tracking.</string>
+    <string name="offline_assurance_network">Internet access is already off: Kardo has no internet permission.</string>
+    <string name="offline_assurance_settings">Android app settings</string>
+    <string name="offline_assurance_sharing">Details you choose to share or export go to your selected destination. Network controls in Settings vary by phone.</string>
+</resources>

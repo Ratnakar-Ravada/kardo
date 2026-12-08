@@ -126,6 +126,42 @@ class VaultStoreTest {
         }
     }
 
+    @Test
+    fun securityGridRemainsEncryptedAndSurvivesBackupOnAnotherVault() {
+        val file = files.root.resolve("grid-vault.kardo")
+        val store = VaultStore(file, TestWrappingKeys())
+        val source = linkedMapOf("Z" to "0097", "B" to "83", "A" to "0005")
+        val original = card().copy(securityGrid = source)
+        val expected = mapOf("A" to "0005", "B" to "83", "Z" to "0097")
+        val recovery = VaultStore.generateRecoveryKey()
+        val backup = store.create(store.prepareCreate()).use { session ->
+            session.save(VaultData(listOf(original), original.id))
+            source["A"] = "9999"
+            assertEquals(expected, session.data.cards.single().securityGrid)
+            assertThrows(UnsupportedOperationException::class.java) {
+                (session.data.cards.single().securityGrid as MutableMap<String, String>).clear()
+            }
+            store.export(session, recovery)
+        }
+
+        for (encrypted in listOf(file.readBytes(), backup)) {
+            val encoded = encrypted.toString(Charsets.ISO_8859_1)
+            assertFalse(encoded.contains("\"securityGrid\""))
+            assertFalse(encoded.contains(original.number))
+        }
+        store.unlock(store.prepareUnlock()).use {
+            assertEquals(expected, it.data.cards.single().securityGrid)
+        }
+        val restored = VaultStore(files.root.resolve("restored-grid.kardo"), TestWrappingKeys())
+        restored.restorePrepared(restored.prepareRestore(backup, recovery)).use { session ->
+            assertEquals(expected, session.data.cards.single().securityGrid)
+            assertEquals(original.id, session.data.favoriteId)
+        }
+        restored.unlock(restored.prepareUnlock()).use {
+            assertEquals(expected, it.data.cards.single().securityGrid)
+        }
+    }
+
     private fun card(): CardRecord = CardRecord(
         number = "4111111111111111",
         expiry = "09/29",

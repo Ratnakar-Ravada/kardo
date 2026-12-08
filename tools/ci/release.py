@@ -34,7 +34,7 @@ def context():
     if os.environ.get('GITHUB_ACTIONS') == 'true':
         assert os.environ.get('GITHUB_REPOSITORY') == 'Ratnakar-Ravada/kardo'
         assert os.environ.get('GITHUB_REF') == 'refs/heads/main'
-        assert os.environ.get('GITHUB_EVENT_NAME') == 'workflow_dispatch'
+        assert os.environ.get('GITHUB_EVENT_NAME') in {'push', 'workflow_dispatch'}
     sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
     assert re.fullmatch(r'(?:[0-9a-f]{40}|[0-9a-f]{64})', sha)
     assert not os.environ.get('GITHUB_SHA') or os.environ['GITHUB_SHA'] == sha

@@ -42,4 +42,39 @@ class CardShareSheetTest {
         assertEquals("", CardShareSheet.text(card, emptySet()))
         assertEquals("", CardShareSheet.text(card, setOf("not-a-field")))
     }
+
+    @Test
+    fun securityGridSharesOnlyChosenCellsInAlphabeticalOrderAndPreservesZeros() {
+        val withGrid = card.copy(securityGrid = linkedMapOf("Z" to "0097", "B" to "83", "A" to "0005"))
+
+        assertEquals("Grid A", CardShareSheet.label("grid:A"))
+        assertEquals("0005", CardShareSheet.value(withGrid, "grid:A"))
+        assertEquals("Grid A · 0005\nGrid Z · 0097", CardShareSheet.text(withGrid, setOf("grid:Z", "grid:A")))
+        assertEquals(listOf("grid:A", "grid:B", "grid:Z"), CardShareSheet.fieldsFor(withGrid)
+            .filter { it.key.startsWith("grid:") }.map { it.key })
+        assertEquals("", CardShareSheet.text(withGrid, setOf("grid:C", "grid:a", "grid:AA", "securityGrid")))
+        assertEquals("", CardShareSheet.label("grid:AA"))
+    }
+
+    @Test
+    fun selectingAllAvailableDetailsIncludesEveryGridCellAndUnselectingDoesNotLeakIt() {
+        val withGrid = card.copy(securityGrid = mapOf("A" to "07", "B" to "120"))
+        val allKeys = CardShareSheet.fieldsFor(withGrid).mapTo(mutableSetOf()) { it.key }
+        val all = CardShareSheet.text(withGrid, allKeys)
+        assertTrue(all.contains("CVV · 123"))
+        assertTrue(all.contains("Grid A · 07"))
+        assertTrue(all.contains("Grid B · 120"))
+        val withoutGrid = CardShareSheet.text(withGrid, allKeys.filterNot { it.startsWith("grid:") }.toSet())
+        assertFalse(withoutGrid.contains("Grid "))
+        assertEquals("Card number · 4111111111111111", CardShareSheet.text(withGrid, setOf("number")))
+    }
+
+    @Test
+    fun invalidUnstoredGridDataIsNeverOfferedOrShared() {
+        val withGrid = card.copy(securityGrid = mapOf("A" to "07", "aa" to "12", "B" to "12\n34", "C" to "١٢"))
+        assertEquals(listOf("grid:A"), CardShareSheet.fieldsFor(withGrid)
+            .filter { it.key.startsWith("grid:") }.map { it.key })
+        assertEquals("", CardShareSheet.value(withGrid, "grid:B"))
+        assertEquals("", CardShareSheet.value(withGrid, "grid:C"))
+    }
 }

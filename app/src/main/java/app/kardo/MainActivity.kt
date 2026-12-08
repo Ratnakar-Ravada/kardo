@@ -7,11 +7,14 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.ActivityNotFoundException
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.PersistableBundle
+import android.net.Uri
+import android.provider.Settings
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.text.InputFilter
 import android.text.InputType
@@ -20,6 +23,7 @@ import android.text.Editable
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -60,7 +64,16 @@ import java.io.ByteArrayOutputStream
 import java.util.UUID
 import javax.crypto.Cipher
 
-private data class ScannedCard(val number: String, val expiry: String, val suggestions: CardSuggestions)
+private data class ScannedCard(
+    val number: String,
+    val expiry: String,
+    val suggestions: CardSuggestions,
+    val name: String,
+    val cvv: String,
+    val securityGrid: Map<String, String>,
+) {
+    override fun toString() = "ScannedCard(redacted)"
+}
 
 private const val CLIPBOARD_MARKER = "app.kardo.CLIPBOARD_MARKER"
 
@@ -97,6 +110,15 @@ open class WalletActivity : AppCompatActivity() {
                         network = it.getStringExtra(ScanActivity.EXTRA_NETWORK).orEmpty(),
                         tier = it.getStringExtra(ScanActivity.EXTRA_TIER).orEmpty(),
                     ),
+                    name = it.getStringExtra(ScanActivity.EXTRA_NAME).orEmpty(),
+                    cvv = it.getStringExtra(ScanActivity.EXTRA_CVV).orEmpty(),
+                    securityGrid = it.getBundleExtra(ScanActivity.EXTRA_SECURITY_GRID)?.let { grid ->
+                        ('A'..'Z').mapNotNull { letter ->
+                            val key = letter.toString()
+                            grid.getString(key)?.takeIf { value -> value.length in 1..4 && value.all { digit -> digit in '0'..'9' } }
+                                ?.let { value -> key to value }
+                        }.toMap()
+                    }.orEmpty(),
                 )
             }
             unlock {
@@ -188,15 +210,9 @@ open class WalletActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
             addSpace(28)
         }
-        val emblem = FrameLayout(this).apply {
-            background = shape(Palette.surface, 28, true)
-            addView(Glyph(this@WalletActivity, "shield"), FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
-        }
-        content.addView(emblem, LinearLayout.LayoutParams(dp(68), dp(68)))
-        content.addSpace(24)
         content.addView(label(if (hasVault) "Everything you need.\nOnly yours to open." else "Your cards.\nA little closer.", 34f, bold = true))
         content.addSpace(14)
-        content.addView(label(if (hasVault) "Unlock your private wallet to reveal or copy a detail." else "A private place for your cards. Stored on this phone, ready when you need them.", 15f, Palette.muted))
+        content.addView(offlineAssurance())
         content.addSpace(24)
         val sample = CardArtView(this).apply {
             bind(null)
@@ -237,6 +253,36 @@ open class WalletActivity : AppCompatActivity() {
             pad(12, 8)
             background = shape(Palette.surface, 16)
         })
+    }
+
+    private fun offlineAssurance(): View = column().apply {
+        pad(16)
+        background = shape(Palette.surface, 20, true)
+        addView(row().apply {
+            addView(Glyph(this@WalletActivity, "shield"), LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(8) })
+            addView(label(getString(R.string.offline_assurance_title), 18f, Palette.teal, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+        })
+        addSpace(8)
+        addView(label(getString(R.string.offline_assurance_body), 14f, Palette.muted))
+        addSpace(8)
+        addView(label(getString(R.string.offline_assurance_network), 12f, Palette.text))
+        addSpace(10)
+        addView(actionButton(getString(R.string.offline_assurance_settings), "settings", false, ::openAndroidAppSettings), LinearLayout.LayoutParams(-1, dp(48)))
+        addSpace(6)
+        addView(label(getString(R.string.offline_assurance_sharing), 11f, Palette.muted))
+    }
+
+    private fun openAndroidAppSettings() {
+        // Android has no public API for an ordinary app to revoke its own normal INTERNET
+        // permission. Kardo never requests it. Use the supported, package-scoped settings
+        // screen rather than undocumented manufacturer-specific network controls.
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        } catch (_: ActivityNotFoundException) {
+            notice("Android app settings aren’t available on this device. Kardo still has no internet permission.")
+        } catch (_: SecurityException) {
+            notice("This device restricts access to app settings. Kardo still has no internet permission.")
+        }
     }
 
     private fun showWallet() {
@@ -304,6 +350,11 @@ open class WalletActivity : AppCompatActivity() {
     }
 
     private fun openShare(id: String) {
+        if (cardById(id) == null) return
+        freshUnlock("Choose details to share") { showShareOptions(id) }
+    }
+
+    private fun showShareOptions(id: String) {
         val card = cardById(id) ?: return
         dismissDialogs()
         val dialog = CardShareSheet.show(this, card) { selected ->
@@ -354,6 +405,14 @@ open class WalletActivity : AppCompatActivity() {
         field("Card type", CardRecord::cardType)
         field("Network", CardRecord::network)
         field("Tier", CardRecord::tier)
+        if (card.securityGrid.isNotEmpty()) {
+            body.addSpace(14)
+            body.addView(label("SECURITY GRID", 10f, Palette.muted, true))
+            body.addSpace(8)
+            body.addView(SecurityGridView(this, card.securityGrid, masked = true) { letter ->
+                copyField(id, "Grid $letter") { current -> current.securityGrid[letter].orEmpty() }
+            })
+        }
         body.addSpace(8)
         body.addView(actionButton("Share card", "share", false) { openShare(id) }, LinearLayout.LayoutParams(-1, dp(48)))
         body.addView(actionButton("Reveal details", primary = false) {
@@ -376,12 +435,21 @@ open class WalletActivity : AppCompatActivity() {
     }
 
     private fun showReveal(card: CardRecord) {
+        val cardId = card.id
         val body = column().apply { pad(6, 8) }
         body.addView(label(card.number.chunked(4).joinToString("  "), 23f, bold = true))
         body.addSpace(20)
         body.addView(label("Expiry  ${card.expiry.ifBlank { "—" }}", 16f))
         if (card.cvv.isNotBlank()) { body.addSpace(12); body.addView(label("Security code  ${card.cvv}", 16f)) }
         if (card.holder.isNotBlank()) { body.addSpace(12); body.addView(label(card.holder, 16f, Palette.muted)) }
+        if (card.securityGrid.isNotEmpty()) {
+            body.addSpace(20)
+            body.addView(label("SECURITY GRID", 10f, Palette.muted, true))
+            body.addSpace(8)
+            body.addView(SecurityGridView(this, card.securityGrid, masked = false) { letter ->
+                copyField(cardId, "Grid $letter") { current -> current.securityGrid[letter].orEmpty() }
+            })
+        }
         val dialog = showDialog("Card details", body)
         val expiry = Runnable { if (activeDialog === dialog) dialog.dismiss() }
         dialog.setOnDismissListener {
@@ -398,7 +466,7 @@ open class WalletActivity : AppCompatActivity() {
         body.addSpace(18)
         val number = input("Card number", scanned?.number?.ifBlank { null } ?: existing?.number.orEmpty(), InputType.TYPE_CLASS_NUMBER, 23)
         val expiry = input("Expiry · optional", scanned?.expiry?.ifBlank { null } ?: existing?.expiry.orEmpty(), InputType.TYPE_CLASS_DATETIME, 5)
-        val cvv = input("CVV · optional", existing?.cvv.orEmpty(), InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD, 4)
+        val cvv = input("CVV · optional", scanned?.cvv?.ifBlank { null } ?: existing?.cvv.orEmpty(), InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD, 4)
         expiry.editText!!.addTextChangedListener(object : TextWatcher {
             private var editing = false
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -422,8 +490,8 @@ open class WalletActivity : AppCompatActivity() {
         pair.addView(cvv, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
         body.addView(pair)
         body.addSpace(12)
-        val optional = column().apply { visibility = if (existing == null) View.GONE else View.VISIBLE }
-        val holder = input("Name on card · optional", existing?.holder.orEmpty(), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS)
+        val optional = column().apply { visibility = if (existing == null && scanned?.name.isNullOrBlank()) View.GONE else View.VISIBLE }
+        val holder = input("Name on card · optional", scanned?.name?.ifBlank { null } ?: existing?.holder.orEmpty(), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS)
         val nickname = input("Nickname · optional", existing?.label.orEmpty())
         val owner = input("Belongs to · optional", existing?.owner.orEmpty(), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS)
         optional.addView(holder)
@@ -437,6 +505,9 @@ open class WalletActivity : AppCompatActivity() {
         val detected = scanned?.suggestions ?: CardCatalog.detect(number.editText!!.text.toString())
         val metadata = CardMetadataEditor(this, currentData() ?: return, existing, detected)
         body.addView(metadata)
+        body.addSpace(12)
+        val securityGrid = SecurityGridEditor(this, scanned?.securityGrid ?: existing?.securityGrid.orEmpty())
+        body.addView(securityGrid)
         number.editText!!.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { metadata.suggest(s.toString()) }
@@ -457,6 +528,7 @@ open class WalletActivity : AppCompatActivity() {
                 expiry = date, holder = holder.editText!!.text.toString().trim(),
                 label = nickname.editText!!.text.toString().trim(), owner = owner.editText!!.text.toString().trim(),
                 color = existing?.color ?: data.cards.size % 3, cvv = securityCode,
+                securityGrid = securityGrid.values(),
             ))
             val cards = if (existing == null) data.cards + record else data.cards.map { if (it.id == record.id) record else it }
             val commit = commit@{
@@ -512,7 +584,7 @@ open class WalletActivity : AppCompatActivity() {
         content.addSpace(36)
         content.addView(label("Yours.\nBy design.", 36f, bold = true))
         content.addSpace(14)
-        content.addView(label("Your wallet is encrypted on this phone. Kardo works entirely offline.", 16f, Palette.muted))
+        content.addView(offlineAssurance())
         content.addSpace(30)
         fun item(title: String, subtitle: String, icon: String, action: () -> Unit) {
             val line = row().apply { pad(18); ripple() }
@@ -923,6 +995,7 @@ open class WalletActivity : AppCompatActivity() {
         dialog.window?.decorView?.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: View) = Unit
             override fun onViewDetachedFromWindow(view: View) {
+                clearSecurityGridViews(view)
                 dialogs.remove(dialog)
                 if (activeDialog === dialog) activeDialog = dialogs.lastOrNull { it.isShowing }
                 view.removeOnAttachStateChangeListener(this)
@@ -931,9 +1004,20 @@ open class WalletActivity : AppCompatActivity() {
     }
 
     private fun dismissDialogs() {
-        dialogs.toList().forEach(Dialog::dismiss)
+        dialogs.toList().forEach { dialog ->
+            dialog.window?.decorView?.let(::clearSecurityGridViews)
+            dialog.dismiss()
+        }
         dialogs.clear()
         activeDialog = null
+    }
+
+    private fun clearSecurityGridViews(view: View) {
+        when (view) {
+            is SecurityGridEditor -> view.clear()
+            is SecurityGridView -> view.clear()
+            is ViewGroup -> for (index in 0 until view.childCount) clearSecurityGridViews(view.getChildAt(index))
+        }
     }
 
     private fun actionButton(title: String, icon: String? = null, primary: Boolean = true, action: () -> Unit): MaterialButton =

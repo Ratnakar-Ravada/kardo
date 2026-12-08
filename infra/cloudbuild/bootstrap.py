@@ -89,7 +89,7 @@ def main():
         "assertion.repository_id == '" + args.repository_id + "'",
         "assertion.repository_owner_id == '" + args.owner_id + "'",
         "assertion.ref == 'refs/heads/main'",
-        "assertion.event_name == 'workflow_dispatch'",
+        "assertion.event_name in ['push', 'workflow_dispatch']",
         "assertion.environment == 'kardo-release'",
         "assertion.workflow_ref == 'Ratnakar-Ravada/kardo/.github/workflows/release-play.yml@refs/heads/main'",
         "(!('job_workflow_ref' in assertion) || assertion.job_workflow_ref == 'Ratnakar-Ravada/kardo/.github/workflows/release-play.yml@refs/heads/main')"

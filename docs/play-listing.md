@@ -10,7 +10,7 @@
 
 Keep everyday card details close with Kardo, an offline card wallet for Android 12 and newer.
 
-Save a card number and add optional expiry, name, nickname or security code. Scan a card with your camera, review the recognized details and save. Card recognition runs on your phone with a bundled model.
+Save a card number and add optional expiry, name, nickname, security code or letter-and-number security grid. Scan both sides with your camera, review the recognized details and save. Card recognition runs on your phone with a bundled model.
 
 Find the right card quickly
 

@@ -4,6 +4,7 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -11,6 +12,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.kardo.MainActivity
 import app.kardo.vault.CardRecord
 import app.kardo.vault.VaultData
+import com.google.android.material.button.MaterialButton
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -65,6 +67,34 @@ class CardBrowserViewTest {
                 browser.submitSearch()
             }
             awaitItemCount(scenario, browser, 3)
+        }
+    }
+
+    @Test
+    fun compactGridChooserMasksValuesAndRoutesLetterCopyToTheOwner() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var browser: CardBrowserView
+            val copies = mutableListOf<Pair<String, String>>()
+            val card = CardRecord(number = "4111111111111111", expiry = "12/30", securityGrid = mapOf("A" to "0007", "B" to "0012"))
+            scenario.onActivity { activity ->
+                browser = CardBrowserView(activity, VaultData(cards = listOf(card)), true, {}, { id, key -> copies += id to key }, {})
+                activity.setContentView(browser)
+                browser.submitSearch()
+            }
+            awaitItemCount(scenario, browser, 1)
+            scenario.onActivity {
+                assertTrue(descendants(browser).filterIsInstance<SecurityGridView>().isEmpty())
+                descendants(browser).filterIsInstance<MaterialButton>().single { it.text.toString() == "Security grid · 2 cells" }.performClick()
+                val grid = descendants(browser).filterIsInstance<SecurityGridView>().single()
+                assertTrue(descendants(grid).filterIsInstance<TextView>().none { it.text.toString() in setOf("0007", "0012") })
+                val tile = descendants(grid).single { it.contentDescription == "Authenticate to copy security grid A" }
+                tile.performClick()
+                assertEquals(listOf(card.id to "grid:A"), copies)
+                browser.clear()
+                tile.performClick()
+                assertEquals(listOf(card.id to "grid:A"), copies)
+                assertTrue(descendants(grid).filterIsInstance<TextView>().isEmpty())
+            }
         }
     }
 

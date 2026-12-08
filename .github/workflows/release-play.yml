@@ -1,5 +1,7 @@
 name: Kardo closed test
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       submit_to_play:
@@ -51,7 +53,7 @@ jobs:
           compression-level: 0
   publish:
     needs: build
-    if: inputs.submit_to_play == true
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.submit_to_play == true)
     runs-on: ubuntu-24.04
     environment: kardo-release
     timeout-minutes: 15

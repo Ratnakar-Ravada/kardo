@@ -20,6 +20,7 @@ class VaultDataCompatibilityTest {
         assertEquals("", card.bank)
         assertEquals("", card.product)
         assertEquals("Visa", card.network)
+        assertEquals(emptyMap<String, String>(), card.securityGrid)
         assertEquals(listOf(card), CardQuery.filter(result.cards, "", mapOf(CardField.NETWORK to setOf("Visa"))))
         assertEquals(emptyMap<String, List<String>>(), result.customOptions)
         assertEquals(result, VaultDataCodec.decode(VaultDataCodec.encode(result)))
@@ -53,5 +54,34 @@ class VaultDataCompatibilityTest {
     fun explicitlyEmptyNetworkInCurrentSchemaIsNotInferredAgain() {
         val original = VaultData(listOf(CardRecord(number = "4111111111111111", expiry = "12/30", network = "")))
         assertEquals("", VaultDataCodec.decode(VaultDataCodec.encode(original)).cards.single().network)
+    }
+
+    @Test
+    fun gridRoundTripRetainsPartialCellsAndLeadingZerosInImmutableOrder() {
+        val card = CardRecord(number = "4111111111111111", expiry = "12/30",
+            securityGrid = linkedMapOf("Z" to "0097", "B" to "03", "A" to "0005"))
+        val data = VaultDataCodec.decode(VaultDataCodec.encode(VaultData(listOf(card))))
+
+        assertEquals(card, data.cards.single())
+        assertEquals(listOf("A", "B", "Z"), data.cards.single().securityGrid.keys.toList())
+        assertThrows(UnsupportedOperationException::class.java) {
+            (data.cards.single().securityGrid as MutableMap<String, String>).clear()
+        }
+    }
+
+    @Test
+    fun malformedGridObjectsDuplicateCellsAndDuplicateGridFieldsAreRejected() {
+        val cardPrefix = """{"cards":[{"id":"11111111-1111-1111-1111-111111111111","number":"4111111111111111","expiry":"12/30","holder":"","label":"","owner":"","color":0,"cvv":"","securityGrid": """
+        val suffix = """}],"favoriteId":null}"""
+        for (invalid in listOf(
+            "null", "[]", "\"09\"", """{"A":9}""", """{"A":null}""", """{"A":true}""",
+            """{"a":"09"}""", """{"AA":"09"}""", """{"A":""}""", """{"A":"12345"}""",
+            """{"A":"٠٩"}""", """{"A":"0 9"}""", """{"A":"09","A":"10"}""",
+            """{},"securityGrid":{}""",
+        )) {
+            assertThrows(IllegalArgumentException::class.java) {
+                VaultDataCodec.decode((cardPrefix + invalid + suffix).toByteArray())
+            }
+        }
     }
 }
