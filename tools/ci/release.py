@@ -67,7 +67,7 @@ def build():
     config = json.loads(Path('infra/cloudbuild/release.json').read_text())
     config['source'] = {'storageSource': {'bucket': source_bucket, 'object': name, 'generation': uploaded['generation']}}
     config['serviceAccount'] = f'projects/{project}/serviceAccounts/kardo-android-build@{project}.iam.gserviceaccount.com'
-    config['options']['pool'] = {'name': f'projects/{project}/locations/{region}/workerPools/kardo-android-8core'}
+    config['options']['pool'] = {'name': f'projects/{project}/locations/{region}/workerPools/kardo-android'}
     config['substitutions'] = {'_RUN_PATH': prefix, '_SOURCE_SHA': sha, '_SIGNER_SHA256': signer}
     operation = api('POST', f'https://cloudbuild.googleapis.com/v1/projects/{project}/locations/{region}/builds', cloud_token(), config)
     operation_name = operation['name']

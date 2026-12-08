@@ -58,8 +58,16 @@ def main():
         if not exists('iam', 'service-accounts', 'describe', emails[key]):
             run('iam', 'service-accounts', 'create', account, '--display-name=Kardo ' + key)
     if not args.identity_only:
-        if not exists('builds', 'worker-pools', 'describe', 'kardo-android-8core', '--region=' + region):
-            run('builds', 'worker-pools', 'create', 'kardo-android-8core', '--region=' + region, '--worker-machine-type=e2-standard-8', '--worker-disk-size=100')
+        worker_pool = 'kardo-android'
+        worker_machine = 'e2-standard-4'
+        current_pool = call('builds', 'worker-pools', 'describe', worker_pool, '--region=' + region, check=False)
+        if current_pool.returncode:
+            run('builds', 'worker-pools', 'create', worker_pool, '--region=' + region, '--worker-machine-type=' + worker_machine, '--worker-disk-size=100')
+        else:
+            worker_config = json.loads(current_pool.stdout).get('privatePoolV1Config', {}).get('workerConfig', {})
+            if worker_config.get('machineType') != worker_machine:
+                raise SystemExit('Existing private worker pool ' + worker_pool + ' must use ' + worker_machine +
+                                 ' to fit the regional 4-CPU quota. Update its machine type before rerunning bootstrap.')
         with tempfile.TemporaryDirectory() as directory:
             temporary = Path(directory)
             lifecycle = temporary / 'lifecycle.json'
