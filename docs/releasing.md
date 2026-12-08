@@ -1,5 +1,7 @@
 # Closed testing
 
+Kardo's project is `kardo-android-1487718045` (number `157137948670`), under the same **No organization** parent as Clubhouse. Keyless identities are configured. Billing activation is awaiting Google's billed-project quota review, requested on December 8, 2026. The worker pool, storage and signing-secret provisioning will finish after that approval.
+
 `dev` is the working branch. Merge checked changes into `main`, incrementing `versionCode` for every Play upload. Run **Kardo closed test** on `main`. It checks the app, builds a signed bundle in Google Cloud, verifies the upload certificate, offline permission boundary and native page alignment, then saves the verified files for seven days. Select the publish option to submit only to closed Alpha.
 
 Cloud resources live in Kardo's own billed project, separate from Clubhouse, in `asia-south1`. The Android worker pool scales to zero. Temporary source and build objects expire after one day. There are no cloud connections in the installed app.
