@@ -6,7 +6,7 @@ Kardo's project is `kardo-android-1487718045` (number `157137948670`), under the
 
 For a manual main-branch run, **Kardo closed test** builds without publishing unless its publish option is selected. **Android checks** is reusable by the release workflow and can also be run manually on `main`; it has no push or pull-request trigger. Main requires a pull request; its build gate runs after merging and blocks publication on failure. The release environment permits only `main`. Merge with an authorized personal or GitHub App identity: pushes made by an Actions `GITHUB_TOKEN` do not start another push workflow.
 
-Cloud resources live in Kardo's own billed project, separate from Clubhouse, in `asia-south1`. The Android worker pool scales to zero. Temporary source and build objects expire after one day. There are no cloud connections in the installed app.
+Cloud resources live in Kardo's own billed project, separate from Clubhouse, in `asia-south1`. The private `kardo-android` worker pool uses `e2-standard-4` to fit Mumbai's current 4-CPU private E2 build quota and scales to zero. Bootstrap rejects an existing pool with a different machine type instead of silently keeping an incompatible worker. Temporary source and build objects expire after one day. There are no cloud connections in the installed app.
 
 An administrator runs `python3 infra/cloudbuild/bootstrap.py --project <project-id>`. Review the script first. It creates dedicated builder, submitter and publisher identities, a private worker pool, private buckets, signing-secret containers and two separate GitHub identity pools. It does not create service account keys. Upload the four `kardo-upload-*` secret versions securely, keeping an independent backup of the upload key.
 
