@@ -14,11 +14,11 @@ import urllib.parse
 import urllib.request
 
 
-def api(method, url, token, body=None, content_type='application/json'):
+def api(method, url, token, body=None, content_type='application/json', timeout=300):
     data = json.dumps(body).encode() if isinstance(body, (dict, list)) else body
     request = urllib.request.Request(url, data=data, method=method, headers={'Authorization': 'Bearer ' + token, 'Content-Type': content_type})
     try:
-        with urllib.request.urlopen(request, timeout=300) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             raw = response.read()
             return json.loads(raw) if raw and 'json' in response.headers.get('Content-Type', '') else raw
     except urllib.error.HTTPError as exc:
@@ -28,6 +28,42 @@ def api(method, url, token, body=None, content_type='application/json'):
 
 def cloud_token():
     return subprocess.check_output(['gcloud', 'auth', 'print-access-token'], text=True).strip()
+
+
+def regional_build_url(project, region, build_id):
+    if not isinstance(build_id, str) or not re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', build_id):
+        raise SystemExit('Cloud Build did not return a valid build identity.')
+    return f'https://cloudbuild.googleapis.com/v1/projects/{project}/locations/{region}/builds/{build_id}'
+
+
+def wait_for_build(project, region, build_id):
+    url = regional_build_url(project, region, build_id)
+    deadline = time.monotonic() + 2700
+    pending = {'PENDING', 'QUEUED', 'WORKING'}
+    failed = {'FAILURE', 'INTERNAL_ERROR', 'TIMEOUT', 'CANCELLED', 'EXPIRED'}
+    try:
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError('Cloud build did not finish within 45 minutes.')
+            result = api('GET', url, cloud_token(), timeout=min(300, remaining))
+            if time.monotonic() > deadline:
+                raise TimeoutError('Cloud build did not finish within 45 minutes.')
+            status = result.get('status')
+            if status == 'SUCCESS':
+                return result
+            if status in failed:
+                raise RuntimeError('Cloud build failed: ' + status)
+            if status not in pending:
+                raise RuntimeError('Cloud build returned an unexpected status: ' + str(status))
+            time.sleep(min(20, max(0, deadline - time.monotonic())))
+    except BaseException:
+        # Cleanup must not hide the polling/build error, including a timeout or cancellation.
+        try:
+            api('POST', url + ':cancel', cloud_token(), {})
+        except BaseException:
+            pass
+        raise
 
 
 def context():
@@ -70,27 +106,11 @@ def build():
     config['options']['pool'] = {'name': f'projects/{project}/locations/{region}/workerPools/kardo-android'}
     config['substitutions'] = {'_RUN_PATH': prefix, '_SOURCE_SHA': sha, '_SIGNER_SHA256': signer}
     operation = api('POST', f'https://cloudbuild.googleapis.com/v1/projects/{project}/locations/{region}/builds', cloud_token(), config)
-    operation_name = operation['name']
     build_id = operation.get('metadata', {}).get('build', {}).get('id')
-    if not build_id:
-        raise SystemExit('Cloud Build did not return its build identity.')
+    regional_build_url(project, region, build_id)
     Path('.release-build.json').write_text(json.dumps({'project': project, 'region': region, 'buildId': build_id}))
     print('Cloud build submitted for ' + sha, flush=True)
-    try:
-        deadline = time.monotonic() + 2700
-        while not operation.get('done'):
-            if time.monotonic() > deadline:
-                raise TimeoutError('Cloud build did not finish within 45 minutes.')
-            time.sleep(20)
-            operation = api('GET', 'https://cloudbuild.googleapis.com/v1/' + operation_name, cloud_token())
-        if operation.get('error'):
-            raise RuntimeError(json.dumps(operation['error']))
-        result = operation.get('response', {})
-        if result.get('status') != 'SUCCESS':
-            raise RuntimeError('Cloud build failed: ' + result.get('status', 'unknown'))
-    except BaseException:
-        api('POST', f'https://cloudbuild.googleapis.com/v1/projects/{project}/locations/{region}/builds/{build_id}:cancel', cloud_token(), {})
-        raise
+    wait_for_build(project, region, build_id)
     output = Path('release-output')
     output.mkdir(exist_ok=True)
     for filename in ('kardo.aab', 'manifest.json', 'SHA256SUMS'):
