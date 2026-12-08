@@ -81,6 +81,10 @@ def main():
             role.write_text(json.dumps({'title': 'Kardo isolated Android build submission', 'description': 'Create and observe Kardo builds using the dedicated worker identity.', 'stage': 'GA', 'includedPermissions': ['cloudbuild.builds.create', 'cloudbuild.builds.get', 'cloudbuild.builds.update', 'cloudbuild.operations.get', 'cloudbuild.workerpools.use', 'serviceusage.services.use']}))
             action = 'update' if exists('iam', 'roles', 'describe', 'kardoAndroidBuildSubmitter') else 'create'
             run('iam', 'roles', action, 'kardoAndroidBuildSubmitter', '--file=' + str(role))
+            artifact_role = temporary / 'artifact-list-role.json'
+            artifact_role.write_text(json.dumps({'title': 'Kardo build artifact listing', 'description': 'List the dedicated artifact bucket during Cloud Build artifact upload.', 'stage': 'GA', 'includedPermissions': ['storage.objects.list']}))
+            action = 'update' if exists('iam', 'roles', 'describe', 'kardoArtifactObjectLister') else 'create'
+            run('iam', 'roles', action, 'kardoArtifactObjectLister', '--file=' + str(artifact_role))
         binding(('projects', 'add-iam-policy-binding', project), 'serviceAccount:' + emails['submit'], 'projects/' + project + '/roles/kardoAndroidBuildSubmitter')
         binding(('projects', 'add-iam-policy-binding', project), 'serviceAccount:' + emails['build'], 'roles/logging.logWriter')
         binding(('iam', 'service-accounts', 'add-iam-policy-binding', emails['build']), 'serviceAccount:' + emails['submit'], 'roles/iam.serviceAccountUser')
@@ -88,6 +92,9 @@ def main():
             bucket_name = project + '-kardo-' + suffix
             condition = "expression=resource.name.startsWith('projects/_/buckets/" + bucket_name + "/objects/runs/'),title=KardoRunsOnly"
             binding(('storage', 'buckets', 'add-iam-policy-binding', 'gs://' + bucket_name), 'serviceAccount:' + emails[key], role, condition)
+        # Listing is checked against the bucket, so it cannot use the runs/ object condition.
+        binding(('storage', 'buckets', 'add-iam-policy-binding', 'gs://' + project + '-kardo-artifacts'),
+                'serviceAccount:' + emails['build'], 'projects/' + project + '/roles/kardoArtifactObjectLister')
         for secret in ('keystore', 'store-password', 'key-alias', 'key-password'):
             name = 'kardo-upload-' + secret
             if not exists('secrets', 'describe', name):
