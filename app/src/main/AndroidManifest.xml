@@ -1,0 +1,32 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS"/>
+    <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
+    <application
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="false"
+        android:theme="@style/Theme.Kardo">
+        <!-- Removal marker only, absent from the merged APK. The class is a runtime-only transitive
+             dependency, which lint cannot resolve from this compile classpath. -->
+        <provider android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup" tools:node="remove" tools:ignore="MissingClass"/>
+        <activity android:name=".scan.ScanActivity" android:exported="false" android:excludeFromRecents="true"/>
+        <activity android:name=".QuickCopyActivity" android:theme="@style/Theme.Kardo.Search" android:taskAffinity="app.kardo.quick" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleTop"/>
+        <activity android:name=".MainActivity" android:exported="true" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <receiver android:name=".widget.KardoWidget" android:exported="false" android:label="Kardo card search">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/kardo_widget"/>
+        </receiver>
+    </application>
+</manifest>

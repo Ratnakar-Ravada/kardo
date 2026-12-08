@@ -1,0 +1,394 @@
+{
+  "version": 1,
+  "verifiedOn": "2026-12-08",
+  "notice": "Bank names, logos, and wordmarks belong to their respective owners and identify the user\u2019s cards. Kardo is independent. Bank palette is used in an original card layout, and physical card artwork may differ. Text-font fallback is explicit for each entry.",
+  "banks": [
+    {
+      "name": "HDFC Bank",
+      "aliases": [
+        "HDFC"
+      ],
+      "primaryColor": "#004C8F",
+      "secondaryColor": "#ED232A",
+      "logoAsset": "branding/hdfc-bank.png",
+      "logoOnWhite": true,
+      "fontAsset": "branding/open-sans.ttf",
+      "sourceUrl": "https://www.hdfc.bank.in/",
+      "logoSourceUrl": "https://s7ap1.scene7.com/is/content/hdfcbankPWS/hdfc-bank-logo?fmt=png-alpha",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Open Sans matches the font family declared by the official bank website. Licensed under SIL OFL 1.1. The bundled license accompanies the font. Physical-card typography may differ.",
+      "sha256": "0f7f1580a051024cd419d249691cd8cf6fb0be728bee209c8ea117face0c8a0e",
+      "fontSourceUrl": "https://github.com/google/fonts/tree/main/ofl/opensans",
+      "fontLicenseAsset": "branding/open-sans-OFL.txt",
+      "fontSha256": "36643644f318a812aab2d2ed3bb98f8cf0872527f835fe9398d95fe6b9adb878"
+    },
+    {
+      "name": "ICICI Bank",
+      "aliases": [
+        "ICICI"
+      ],
+      "primaryColor": "#BE2A2A",
+      "secondaryColor": "#EF7F1A",
+      "logoAsset": "branding/icici-bank.png",
+      "logoOnWhite": true,
+      "fontAsset": "branding/mulish.ttf",
+      "sourceUrl": "https://www.icici.bank.in/",
+      "logoSourceUrl": "https://www.icici.bank.in/content/dam/icicibank-revamp/logo-hamb.svg",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Mulish matches the font family declared by the official bank website. Licensed under SIL OFL 1.1. The bundled license accompanies the font. Physical-card typography may differ.",
+      "sha256": "39b28cfbd2c09c0af7c831d619dfd95b3b64c25637df65ef6cdb231132b90c1b",
+      "fontSourceUrl": "https://github.com/google/fonts/tree/main/ofl/mulish",
+      "fontLicenseAsset": "branding/mulish-OFL.txt",
+      "fontSha256": "00f1105796291a2fdda117a0fc7f25d8e68f8010cdbb34a411f60b3bd57717ac"
+    },
+    {
+      "name": "State Bank of India",
+      "aliases": [
+        "SBI",
+        "State Bank"
+      ],
+      "primaryColor": "#2A2075",
+      "secondaryColor": "#00B5EF",
+      "logoAsset": "branding/state-bank-of-india.png",
+      "logoOnWhite": true,
+      "fontAsset": null,
+      "sourceUrl": "https://home.sbi.bank.in/",
+      "logoSourceUrl": "https://home.sbi.bank.in/o/SBI-Theme/images/custom/logo.png",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "e5c9f48af9a070a68ede9dd72e2f391f4c239c995c3877b4187dad8420958adf"
+    },
+    {
+      "name": "SBI Card",
+      "aliases": [
+        "SBI Cards",
+        "SBI credit card"
+      ],
+      "primaryColor": "#1A287B",
+      "secondaryColor": "#0094D9",
+      "logoAsset": "branding/sbi-card.png",
+      "logoOnWhite": true,
+      "fontAsset": null,
+      "sourceUrl": "https://www.sbicard.com/",
+      "logoSourceUrl": "https://www.sbicard.com/static-resources/img/svg-icons/sbi-card-logo-light.svg",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "a276561816b9ae0149da38e2b31cae8f1c96cc9347d384eefd320f2d7805f4bf"
+    },
+    {
+      "name": "Axis Bank",
+      "aliases": [
+        "Axis"
+      ],
+      "primaryColor": "#97144D",
+      "secondaryColor": "#97144D",
+      "logoAsset": "branding/axis-bank.png",
+      "logoOnWhite": true,
+      "fontAsset": null,
+      "sourceUrl": "https://www.axis.bank.in/",
+      "logoSourceUrl": "https://www.axis.bank.in/assets/images/axis-bank-mob.svg",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "cfc8c51c1f1ce6199ec46cad87455f7b68cdbf143e9e26666808b41837eff135"
+    },
+    {
+      "name": "Kotak Mahindra Bank",
+      "aliases": [
+        "Kotak",
+        "Kotak Bank"
+      ],
+      "primaryColor": "#003974",
+      "secondaryColor": "#ED1C24",
+      "logoAsset": "branding/kotak-mahindra-bank.png",
+      "logoOnWhite": true,
+      "fontAsset": null,
+      "sourceUrl": "https://www.kotak.bank.in/",
+      "logoSourceUrl": "https://www.kotak.bank.in/content/dam/Kotak/svg-icons/kotak-header-logo.svg",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "6ffd5fcd42e518c3612fdc7b55c0237e3b614a119d5d08d34781eed60c92e4a4"
+    },
+    {
+      "name": "IDFC FIRST Bank",
+      "aliases": [
+        "IDFC",
+        "IDFC First"
+      ],
+      "primaryColor": "#9B1E26",
+      "secondaryColor": "#9D1D27",
+      "logoAsset": "branding/idfc-first-bank.png",
+      "logoOnWhite": true,
+      "fontAsset": null,
+      "sourceUrl": "https://www.idfcfirst.bank.in/",
+      "logoSourceUrl": "https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/images/n1/New-Idfc-header-logo.png",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "598ddc0830fa8bf3ae55de36f795300387a1dd501f75bfd36c56bc6d4450f25f"
+    },
+    {
+      "name": "IndusInd Bank",
+      "aliases": [
+        "IndusInd"
+      ],
+      "primaryColor": "#9C3A3B",
+      "secondaryColor": "#9C3A3B",
+      "logoAsset": "branding/indusind-bank.png",
+      "logoOnWhite": true,
+      "fontAsset": null,
+      "sourceUrl": "https://www.indusind.bank.in/in/en/for-sports/media.html",
+      "logoSourceUrl": "https://www.indusind.bank.in/content/dam/indusind-platform-images/mediabrand/IndusIndBankJPEGlogo.jpg",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "3fa610454c46f9ed15bc339939a1a37cd24f6de4462099cb8c4aa28347e95502"
+    },
+    {
+      "name": "Bank of Baroda",
+      "aliases": [
+        "BOB",
+        "Baroda"
+      ],
+      "primaryColor": "#F26522",
+      "secondaryColor": "#F26522",
+      "logoAsset": "branding/bank-of-baroda.png",
+      "logoOnWhite": true,
+      "fontAsset": null,
+      "sourceUrl": "https://bankofbaroda.bank.in/",
+      "logoSourceUrl": "https://bankofbaroda.bank.in/about-us/-/media/Project/BOB/CountryWebsites/India/about-us/overview/BOB-New-Logo-2026-Eng.png",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "b9f79fb85014a0d5a17022a6a6b45f1691701df518b734af95070ccbe692e0cf"
+    },
+    {
+      "name": "Punjab National Bank",
+      "aliases": [
+        "PNB"
+      ],
+      "primaryColor": "#9F1945",
+      "secondaryColor": "#FDBD30",
+      "logoAsset": "branding/punjab-national-bank.png",
+      "logoOnWhite": true,
+      "fontAsset": null,
+      "sourceUrl": "https://pnb.bank.in/",
+      "logoSourceUrl": "https://pnb.bank.in/images/logo.png",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "8807a0d8b91c2a3d6841aed0ab1b4a281edd30f9a2aa8d3a292ffcaa64d2fe29"
+    },
+    {
+      "name": "Canara Bank",
+      "aliases": [
+        "Canara"
+      ],
+      "primaryColor": "#008AD2",
+      "secondaryColor": "#FFED00",
+      "logoAsset": "branding/canara-bank.png",
+      "logoOnWhite": false,
+      "fontAsset": null,
+      "sourceUrl": "https://www.canarabank.bank.in/",
+      "logoSourceUrl": "https://www.canarabank.bank.in/documents/20126/0/logo-white.png",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "7e75bdb9916ddde039b37d9b16b7588b9fe45f620697097cafebd757757e58e6"
+    },
+    {
+      "name": "Union Bank of India",
+      "aliases": [
+        "Union Bank",
+        "UBI"
+      ],
+      "primaryColor": "#006CB7",
+      "secondaryColor": "#ED1C24",
+      "logoAsset": "branding/union-bank-of-india.png",
+      "logoOnWhite": true,
+      "fontAsset": null,
+      "sourceUrl": "https://www.unionbankofindia.bank.in/en/home",
+      "logoSourceUrl": "https://www.unionbankofindia.bank.in/img/header/ubi_logo.png",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "96c362fb540822eb0866c05574a99f16afd86b4d0a92b910555de29916e49a3e"
+    },
+    {
+      "name": "Federal Bank",
+      "aliases": [
+        "Federal"
+      ],
+      "primaryColor": "#004CBE",
+      "secondaryColor": "#FF9C00",
+      "logoAsset": "branding/federal-bank.png",
+      "logoOnWhite": true,
+      "fontAsset": null,
+      "sourceUrl": "https://www.federal.bank.in/",
+      "logoSourceUrl": "https://www.federal.bank.in/o/federal-bank-theme/images/logo.svg",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "28d62951a063250278b342c4b5c58ff45e2fe3180ff6cd572b12efeba7319a0f"
+    },
+    {
+      "name": "AU Small Finance Bank",
+      "aliases": [
+        "AU Bank",
+        "AU SFB"
+      ],
+      "primaryColor": "#6D276D",
+      "secondaryColor": "#EC691F",
+      "logoAsset": "branding/au-small-finance-bank.png",
+      "logoOnWhite": true,
+      "fontAsset": null,
+      "sourceUrl": "https://www.au.bank.in/",
+      "logoSourceUrl": "https://www.au.bank.in/content/dam/aubank/in/en/header/AU-Logo_H30px-1.svg",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "3ee6c3d3e2af2153162c56ce2306030df49535dc5a26b424da6625fb6fa046bf"
+    },
+    {
+      "name": "RBL Bank",
+      "aliases": [
+        "RBL"
+      ],
+      "primaryColor": "#072447",
+      "secondaryColor": "#2765FF",
+      "logoAsset": "branding/rbl-bank.png",
+      "logoOnWhite": true,
+      "fontAsset": null,
+      "sourceUrl": "https://www.rbl.bank.in/",
+      "logoSourceUrl": "https://webassets.rbl.bank.in/2026-12/RBLBankLogoNew.png",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "0bd57aa5d50fd1f40abb33e837d97635b4859c40b1576a5375d5808e72bf2cf1"
+    },
+    {
+      "name": "HSBC",
+      "aliases": [
+        "HSBC Bank"
+      ],
+      "primaryColor": "#DB0011",
+      "secondaryColor": "#000000",
+      "logoAsset": "branding/hsbc.png",
+      "logoOnWhite": true,
+      "fontAsset": null,
+      "sourceUrl": "https://www.hsbc.bank.in/",
+      "logoSourceUrl": "https://www.hsbc.bank.in/content/dam/hsbc/in/images/01_HSBC_MASTERBRAND_LOGO_RGB.svg",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "33610ae8ac501df2101e792002f2519f810c6c834fbb31640858a761774b7581"
+    },
+    {
+      "name": "Citibank",
+      "aliases": [
+        "Citi",
+        "Citi Bank"
+      ],
+      "primaryColor": "#255BE3",
+      "secondaryColor": "#FF3C28",
+      "logoAsset": "branding/citibank.png",
+      "logoOnWhite": true,
+      "fontAsset": null,
+      "sourceUrl": "https://www.citigroup.com/global",
+      "logoSourceUrl": "https://www.citigroup.com/global (inline SVG logo)",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "76ad860af1cc47872fd7b75a5d90f793c4e5e945b00b1eeddb77efed04882b33"
+    },
+    {
+      "name": "Standard Chartered",
+      "aliases": [
+        "Standard Chartered Bank",
+        "SC Bank",
+        "SCB"
+      ],
+      "primaryColor": "#0473EA",
+      "secondaryColor": "#38D200",
+      "logoAsset": "branding/standard-chartered.png",
+      "logoOnWhite": true,
+      "fontAsset": null,
+      "sourceUrl": "https://www.sc.bank.in/",
+      "logoSourceUrl": "https://av.sc.com/assets/global/images/components/header/standard-chartered-logo.svg",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "a15f8da9cdd1a52efefba5a1cda234e8661bb50f0b6afd8a0de0206ae8f756c6"
+    },
+    {
+      "name": "DBS Bank",
+      "aliases": [
+        "DBS",
+        "digibank"
+      ],
+      "primaryColor": "#FF3333",
+      "secondaryColor": "#000000",
+      "logoAsset": "branding/dbs-bank.png",
+      "logoOnWhite": true,
+      "fontAsset": null,
+      "sourceUrl": "https://www.dbs.com/india/default.page",
+      "logoSourceUrl": "https://www.dbs.com/iwov-resources/flp/images/dbs_logo.svg",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "896cb4c97d32917d9d7449bc6bb75f4c07529679eae2a3a45c07ec3b2435b18b"
+    },
+    {
+      "name": "American Express",
+      "aliases": [
+        "Amex",
+        "AMEX Bank"
+      ],
+      "primaryColor": "#006FCF",
+      "secondaryColor": "#006FCF",
+      "logoAsset": "branding/american-express.png",
+      "logoOnWhite": false,
+      "fontAsset": null,
+      "sourceUrl": "https://www.americanexpress.com/en-in/",
+      "logoSourceUrl": "https://www.aexp-static.com/cdaas/one/statics/axp-static-assets/1.8.0/package/dist/img/logos/dls-logo-bluebox-solid.svg",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "a1ceec9ec4d9d77fb0dcaf83f4d785125d5f3f174e65fbd6bf763badc186b8a2"
+    },
+    {
+      "name": "Deutsche Bank",
+      "aliases": [
+        "Deutsche"
+      ],
+      "primaryColor": "#16184E",
+      "secondaryColor": "#16184E",
+      "logoAsset": "branding/deutsche-bank.png",
+      "logoOnWhite": false,
+      "fontAsset": null,
+      "sourceUrl": "https://www.deutsche.bank.in/",
+      "logoSourceUrl": "https://www.deutsche.bank.in/dam/india/logo/Identifier-India.svg",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "5df7d83155048e7fdd450e6db2213889d65c078ee24220a8aee7162b36e4c48a"
+    },
+    {
+      "name": "Chase",
+      "aliases": [
+        "JPMorgan Chase",
+        "Chase Bank"
+      ],
+      "primaryColor": "#005EB8",
+      "secondaryColor": "#141414",
+      "logoAsset": "branding/chase.png",
+      "logoOnWhite": true,
+      "fontAsset": null,
+      "sourceUrl": "https://www.chase.com/",
+      "logoSourceUrl": "https://www.chase.com/content/dam/unified-assets/logo/chase/chase-logo/additional-file-formats/logo_chase_headerfooter.svg",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "87d2bf2f00a95c61a3705fb36a3a1f8e61249dcc5c2a7ef1d61dd9965e7ce978"
+    },
+    {
+      "name": "Barclays",
+      "aliases": [
+        "Barclays Bank"
+      ],
+      "primaryColor": "#00AEEF",
+      "secondaryColor": "#00AEEF",
+      "logoAsset": "branding/barclays.png",
+      "logoOnWhite": true,
+      "fontAsset": null,
+      "sourceUrl": "https://home.barclays/",
+      "logoSourceUrl": "https://home.barclays/content/dam/home-barclays/images/generic/barclays-eagle.svg",
+      "paletteSource": "RGB colors extracted from official logo asset. IDFC, Canara and Deutsche use official website colors.",
+      "fontNote": "Official outlined wordmark retained in logo. Card details use Android sans-serif because bank text-font redistribution rights are unverified.",
+      "sha256": "eada429140295ef4b0e71b20f3a9be47440478e72865a2dd17be2d42ac9ea928"
+    }
+  ]
+}

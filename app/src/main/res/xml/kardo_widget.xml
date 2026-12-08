@@ -1,0 +1,7 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_description"
+    android:minWidth="220dp" android:minHeight="120dp" android:minResizeHeight="120dp"
+    android:targetCellWidth="4" android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical" android:updatePeriodMillis="0"
+    android:initialLayout="@layout/widget_kardo" android:previewLayout="@layout/widget_kardo"
+    android:widgetCategory="home_screen"/>

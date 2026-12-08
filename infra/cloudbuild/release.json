@@ -1,0 +1,18 @@
+{
+  "steps": [{
+    "name": "ghcr.io/cirruslabs/android-sdk@sha256:f9b3ea9ed2b5fc9522adae82c7b4622ab7aa54207ef532c8e615a347dca08f31",
+    "entrypoint": "bash",
+    "args": ["tools/ci/cloud-build.sh"],
+    "env": ["KARDO_UPLOAD_SIGNER_SHA256=${_SIGNER_SHA256}", "KARDO_SOURCE_SHA=${_SOURCE_SHA}"],
+    "secretEnv": ["KARDO_KEYSTORE_BASE64", "KARDO_STORE_PASSWORD", "KARDO_KEY_ALIAS", "KARDO_KEY_PASSWORD"]
+  }],
+  "availableSecrets": {"secretManager": [
+    {"versionName": "projects/$PROJECT_ID/secrets/kardo-upload-keystore/versions/latest", "env": "KARDO_KEYSTORE_BASE64"},
+    {"versionName": "projects/$PROJECT_ID/secrets/kardo-upload-store-password/versions/latest", "env": "KARDO_STORE_PASSWORD"},
+    {"versionName": "projects/$PROJECT_ID/secrets/kardo-upload-key-alias/versions/latest", "env": "KARDO_KEY_ALIAS"},
+    {"versionName": "projects/$PROJECT_ID/secrets/kardo-upload-key-password/versions/latest", "env": "KARDO_KEY_PASSWORD"}
+  ]},
+  "options": {"logging": "CLOUD_LOGGING_ONLY"},
+  "timeout": "2400s",
+  "artifacts": {"objects": {"location": "gs://$PROJECT_ID-kardo-artifacts/${_RUN_PATH}/", "paths": ["kardo.aab", "manifest.json", "SHA256SUMS"]}}
+}

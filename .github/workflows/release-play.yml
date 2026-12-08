@@ -1,0 +1,83 @@
+name: Kardo closed test
+on:
+  workflow_dispatch:
+    inputs:
+      submit_to_play:
+        description: Submit the verified bundle to the existing closed Alpha track
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: kardo-play-release
+  cancel-in-progress: false
+jobs:
+  checks:
+    if: github.repository == 'Ratnakar-Ravada/kardo' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+  build:
+    needs: checks
+    runs-on: ubuntu-24.04
+    environment: kardo-release
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      KARDO_GCP_PROJECT: ${{ vars.KARDO_GCP_PROJECT }}
+      KARDO_GCP_REGION: ${{ vars.KARDO_GCP_REGION }}
+      KARDO_UPLOAD_SIGNER_SHA256: ${{ vars.KARDO_UPLOAD_SIGNER_SHA256 }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.KARDO_BUILD_WIF_PROVIDER }}
+          service_account: ${{ vars.KARDO_BUILD_SUBMITTER }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Build the exact main commit on the isolated Android worker
+        run: python3 tools/ci/release.py build
+      - name: Stop an unfinished cloud worker after failure or cancellation
+        if: failure() || cancelled()
+        run: python3 tools/ci/release.py cancel
+      - name: Preserve verified release files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kardo-play-${{ github.run_id }}
+          path: release-output/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+  publish:
+    needs: build
+    if: inputs.submit_to_play == true
+    runs-on: ubuntu-24.04
+    environment: kardo-release
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      KARDO_UPLOAD_SIGNER_SHA256: ${{ vars.KARDO_UPLOAD_SIGNER_SHA256 }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: kardo-play-${{ github.run_id }}
+          path: release-output
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        id: play
+        with:
+          workload_identity_provider: ${{ vars.KARDO_PLAY_WIF_PROVIDER }}
+          service_account: ${{ vars.KARDO_PLAY_PUBLISHER }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Publish only to the closed Alpha track
+        env:
+          KARDO_PLAY_ACCESS_TOKEN: ${{ steps.play.outputs.access_token }}
+        run: python3 tools/ci/release.py publish

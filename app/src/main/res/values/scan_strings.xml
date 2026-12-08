@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_title">Scan card</string>
+    <string name="scan_back">Go back</string>
+    <string name="scan_starting">Opening camera…</string>
+    <string name="scan_guide">Fit the side with the card number inside the frame.</string>
+    <string name="scan_reading">Reading card on this device…</string>
+    <string name="scan_permission">Allow camera access to scan, or enter the number manually.</string>
+    <string name="scan_permission_button">Allow camera access</string>
+    <string name="scan_camera_unavailable">The camera is unavailable. You can still enter your card manually.</string>
+    <string name="scan_failed">Couldn’t read the number or expiry. Try better lighting or enter the details manually.</string>
+    <string name="scan_capture_error">Couldn’t take a clear image. Try again or enter the details manually.</string>
+    <string name="scan_engine_unavailable">Scanning is unavailable. You can still enter your card manually.</string>
+    <string name="scan_capture">Capture card</string>
+    <string name="scan_retry">Try again</string>
+    <string name="scan_manual">Enter manually</string>
+    <string name="scan_flashlight">Flashlight</string>
+    <string name="scan_flashlight_active">Flashlight on</string>
+    <string name="scan_flashlight_on">Turn off flashlight</string>
+    <string name="scan_flashlight_off">Turn on flashlight</string>
+</resources>

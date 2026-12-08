@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">Kardo</string>
+    <string name="widget_description">Unlock Kardo to search your cards.</string>
+    <string name="widget_wordmark">kardo</string>
+    <string name="widget_search">Search cards</string>
+</resources>
