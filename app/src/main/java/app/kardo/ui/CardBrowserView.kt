@@ -42,6 +42,7 @@ class CardBrowserView(
     private val onOpen: (String) -> Unit,
     private val onCopy: (id: String, fieldKey: String) -> Unit,
     private val onShare: (String) -> Unit,
+    private val dense: Boolean = false,
 ) : LinearLayout(activity) {
     private var cardData = data
     private var groupBy: CardField? = null
@@ -63,6 +64,7 @@ class CardBrowserView(
     private val search = TextInputEditText(activity)
     private val groupButton = button("Group · All cards") { chooseGroup() }
     private val filterButton = button("Filters") { chooseFilterField() }
+    private var denseControlsButton: View? = null
     private val summary = activity.label("", 12f, Palette.muted).apply {
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
@@ -108,13 +110,36 @@ class CardBrowserView(
         }
         val searchRow = activity.row()
         searchRow.addView(queryLayout, LayoutParams(0, -2, 1f))
-        searchRow.addView(button("Search") { submitSearch() }.apply {
-            setTextColor(Palette.background)
-            backgroundTintList = ColorStateList.valueOf(Palette.teal)
-        }, LayoutParams(activity.dp(88), activity.dp(56)).apply { marginStart = activity.dp(8) })
+        if (!compact && dense) {
+            searchRow.addView(activity.iconButton("search", "Search cards") {
+                if (!cleared) {
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    submitSearch()
+                }
+            }.apply {
+                isFocusable = true
+                isSaveEnabled = false
+                filterTouchesWhenObscured = true
+            }, LayoutParams(activity.dp(48), activity.dp(48)).apply { marginStart = activity.dp(8) })
+            denseControlsButton = activity.iconButton("more", "Group and filter cards") {
+                if (!cleared) {
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    chooseDenseControls()
+                }
+            }.apply {
+                isFocusable = true
+                isSaveEnabled = false
+                filterTouchesWhenObscured = true
+            }.also { searchRow.addView(it, LayoutParams(activity.dp(48), activity.dp(48)).apply { marginStart = activity.dp(8) }) }
+        } else {
+            searchRow.addView(button("Search") { submitSearch() }.apply {
+                setTextColor(Palette.background)
+                backgroundTintList = ColorStateList.valueOf(Palette.teal)
+            }, LayoutParams(activity.dp(88), activity.dp(56)).apply { marginStart = activity.dp(8) })
+        }
         addView(searchRow)
         addSpace(12)
-        if (!compact) {
+        if (!compact && !dense) {
             val controls = activity.row()
             controls.addView(groupButton, LayoutParams(0, activity.dp(48), 1f))
             controls.addView(filterButton, LayoutParams(0, activity.dp(48), 1f).apply { marginStart = activity.dp(10) })
@@ -149,6 +174,7 @@ class CardBrowserView(
                 true
             } else false
         }
+        updateControls()
         render()
     }
 
@@ -205,6 +231,12 @@ class CardBrowserView(
         removeCallbacks(renderQuery)
         dialog?.dismiss()
         dialog = null
+        denseControlsButton?.apply {
+            setOnClickListener(null)
+            isEnabled = false
+            contentDescription = null
+            stateDescription = null
+        }
         cardData = VaultData()
         filters.clear()
         search.text?.clear()
@@ -487,6 +519,26 @@ class CardBrowserView(
         addView(copy, LayoutParams(activity.dp(48), activity.dp(48)))
     }
 
+    private fun chooseDenseControls() {
+        if (cleared) return
+        val options = mutableListOf("Group cards", "Filter cards")
+        if (filters.isNotEmpty()) options += "Clear filters"
+        showSecure(MaterialAlertDialogBuilder(activity).setTitle("Group and filter cards")
+            .setItems(options.toTypedArray()) { active, position ->
+                active.dismiss()
+                if (cleared) return@setItems
+                when (position) {
+                    0 -> chooseGroup()
+                    1 -> chooseFilterField()
+                    2 -> {
+                        filters.clear()
+                        updateControls()
+                        render()
+                    }
+                }
+            }.setNegativeButton("Close", null).create())
+    }
+
     private fun chooseGroup() {
         val fields = CardField.values()
         val titles = arrayOf("All cards") + fields.map(::fieldTitle)
@@ -549,6 +601,11 @@ class CardBrowserView(
         groupButton.text = "Group · ${groupBy?.let(::fieldTitle) ?: "All cards"}"
         val count = filters.values.sumOf { it.size }
         filterButton.text = if (count == 0) "Filters" else "Filters · $count"
+        denseControlsButton?.apply {
+            isSelected = groupBy != null || count > 0
+            stateDescription = "${groupBy?.let { "Grouped by ${fieldTitle(it).lowercase()}" } ?: "All cards"}, " +
+                if (count == 0) "no filters" else "$count ${if (count == 1) "filter" else "filters"} selected"
+        }
     }
 
     private fun showSecure(value: Dialog) {

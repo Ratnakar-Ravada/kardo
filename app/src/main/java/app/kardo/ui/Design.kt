@@ -137,6 +137,22 @@ class Glyph @JvmOverloads constructor(context: Context, private val kind: String
             "back" -> { canvas.drawLine(5f, 12f, 20f, 12f, paint); canvas.stroke { moveTo(11f, 5f); lineTo(4f, 12f); lineTo(11f, 19f) } }
             "chevron" -> canvas.stroke { moveTo(9f, 5f); lineTo(16f, 12f); lineTo(9f, 19f) }
             "check" -> canvas.stroke { moveTo(4f, 12f); lineTo(10f, 18f); lineTo(21f, 6f) }
+            "close" -> {
+                canvas.drawLine(6f, 6f, 18f, 18f, paint)
+                canvas.drawLine(18f, 6f, 6f, 18f, paint)
+            }
+            "more" -> {
+                paint.style = Paint.Style.FILL
+                for (y in intArrayOf(5, 12, 19)) canvas.drawCircle(12f, y.toFloat(), 1.5f, paint)
+                paint.style = Paint.Style.STROKE
+            }
+            "eye" -> {
+                canvas.stroke {
+                    moveTo(2f, 12f); quadTo(12f, 0f, 22f, 12f)
+                    quadTo(12f, 24f, 2f, 12f); close()
+                }
+                canvas.drawCircle(12f, 12f, 3f, paint)
+            }
             "card" -> {
                 canvas.drawRoundRect(2f, 5f, 22f, 20f, 3f, 3f, paint)
                 canvas.drawLine(2f, 10f, 22f, 10f, paint); canvas.drawLine(6f, 16f, 10f, 16f, paint)

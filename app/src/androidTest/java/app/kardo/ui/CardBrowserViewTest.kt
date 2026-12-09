@@ -1,9 +1,12 @@
 package app.kardo.ui
 
 import android.os.SystemClock
+import android.graphics.Rect
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
@@ -14,6 +17,7 @@ import app.kardo.vault.CardRecord
 import app.kardo.vault.VaultData
 import com.google.android.material.button.MaterialButton
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -94,6 +98,64 @@ class CardBrowserViewTest {
                 tile.performClick()
                 assertEquals(listOf(card.id to "grid:A"), copies)
                 assertTrue(descendants(grid).filterIsInstance<TextView>().isEmpty())
+            }
+        }
+    }
+
+    @Test
+    fun denseShortWindowKeepsSearchRefineAndResultsReachableAndClearsStaleActions() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var browser: CardBrowserView
+            lateinit var searchButton: View
+            lateinit var refineButton: View
+            scenario.onActivity { activity ->
+                browser = CardBrowserView(activity, syntheticVault(20), false, {}, { _, _ -> }, {}, dense = true)
+                activity.setContentView(FrameLayout(activity).apply {
+                    addView(browser, FrameLayout.LayoutParams(activity.dp(360), activity.dp(260), Gravity.CENTER))
+                })
+            }
+            awaitItemCount(scenario, browser, 20)
+            instrumentation.waitForIdleSync()
+            scenario.onActivity { activity ->
+                val all = descendants(browser)
+                searchButton = all.single { it.contentDescription == "Search cards" }
+                refineButton = all.single { it.contentDescription == "Group and filter cards" }
+                val query = all.filterIsInstance<EditText>().single()
+                for (control in listOf(searchButton, refineButton)) {
+                    assertTrue(control.width >= activity.dp(48))
+                    assertTrue(control.height >= activity.dp(48))
+                    val visible = Rect()
+                    assertTrue(control.getLocalVisibleRect(visible))
+                    assertTrue(visible.width() >= control.width - 1 && visible.height() >= control.height - 1)
+                }
+                assertTrue(query.getGlobalVisibleRect(Rect()))
+                val recycler = all.filterIsInstance<RecyclerView>().single()
+                assertTrue("Dense controls must leave a usable results viewport", recycler.height >= activity.dp(96))
+                assertTrue(recycler.childCount > 0)
+                val visibleRow = Rect()
+                assertTrue(recycler.getChildAt(0).getGlobalVisibleRect(visibleRow))
+                assertTrue(visibleRow.height() >= activity.dp(48))
+                assertTrue(all.filterIsInstance<MaterialButton>().none { it.text.toString() in setOf("Group · All cards", "Filters") })
+                // Rapid edits must resolve to the final query through the normal debounced path.
+                query.setText("No matching item")
+                query.setText("Travel 0019")
+            }
+            awaitItemCount(scenario, browser, 1)
+            scenario.onActivity {
+                val recycler = descendants(browser).filterIsInstance<RecyclerView>().single()
+                assertTrue(descendants(recycler).filterIsInstance<TextView>().any { it.text.toString() == "Travel 0019" })
+                descendants(browser).filterIsInstance<EditText>().single().setText("Travel")
+                searchButton.performClick()
+            }
+            awaitItemCount(scenario, browser, 20)
+            scenario.onActivity {
+                val recycler = descendants(browser).filterIsInstance<RecyclerView>().single()
+                browser.clear()
+                assertNull(recycler.adapter)
+                assertFalse(refineButton.isEnabled)
+                assertNull(refineButton.contentDescription)
+                assertFalse("A held Refine control must not reopen a dialog after clearing", refineButton.performClick())
+                assertTrue(descendants(browser).filterIsInstance<EditText>().single().text.isEmpty())
             }
         }
     }

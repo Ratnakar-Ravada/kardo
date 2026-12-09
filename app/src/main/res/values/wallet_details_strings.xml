@@ -1,0 +1,18 @@
+<resources>
+    <string name="wallet_details_identity">•••• %1$s · On this device</string>
+    <string name="wallet_details_short_identity">Ending %1$s</string>
+    <string name="wallet_details_settings">Wallet settings</string>
+    <string name="wallet_details_open_favorite">Open favorite card</string>
+    <string name="wallet_details_scan_short">Scan</string>
+    <string name="wallet_details_add_short">Add</string>
+    <string name="wallet_details_options">Card options</string>
+    <string name="wallet_details_close">Close card</string>
+    <string name="wallet_details_reveal">Reveal</string>
+    <string name="wallet_details_hide">Hide</string>
+    <string name="wallet_details_share">Share</string>
+    <string name="wallet_details_reveal_prompt">Reveal card details</string>
+    <string name="wallet_details_edit">Edit card</string>
+    <string name="wallet_details_favorite">Use as favorite</string>
+    <string name="wallet_details_is_favorite">Favorite card</string>
+    <string name="wallet_details_favorite_updated">Favorite updated</string>
+</resources>
