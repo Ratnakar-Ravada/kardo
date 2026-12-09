@@ -32,6 +32,7 @@ import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.PopupMenu
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
@@ -90,6 +91,7 @@ open class WalletActivity : AppCompatActivity() {
     private val dialogs = linkedSetOf<Dialog>()
     private var browser: CardBrowserView? = null
     private var favoritePanel: View? = null
+    private var cardMenu: PopupMenu? = null
     private var busy = false
     private var operationId = 0L
     private var settingsVisible = false
@@ -247,9 +249,13 @@ open class WalletActivity : AppCompatActivity() {
         replace(screen, animate)
     }
 
-    private fun brand(): View = row().apply {
-        addView(label("kardo", 28f, bold = true).apply { letterSpacing = -.04f }, LinearLayout.LayoutParams(0, -2, 1f))
-        addView(label("●  Offline", 12f, Palette.teal).apply {
+    private fun brand(compact: Boolean = false): View = row().apply {
+        addView(label("kardo", if (compact) 24f else 28f, bold = true).apply {
+            letterSpacing = -.04f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        if (!compact) addView(label("●  Offline", 12f, Palette.teal).apply {
             pad(12, 8)
             background = shape(Palette.surface, 16)
         })
@@ -289,24 +295,33 @@ open class WalletActivity : AppCompatActivity() {
         val data = currentData() ?: return
         settingsVisible = false
         browser?.clear()
-        val shell = column().apply { pad(22, 12) }
+        favoritePanel?.let(::clearSecurityGridViews)
+        val dense = useDenseWalletLayout()
+        val favorite = data.cards.find { it.id == data.favoriteId } ?: data.cards.firstOrNull()
+        val showFeatured = !dense && usableWindowHeightDp() >= 720
+        val shell = column().apply { pad(if (dense) 16 else 22, if (dense) 8 else 12) }
         val top = row()
-        top.addView(brand(), LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(brand(dense), LinearLayout.LayoutParams(0, -2, 1f))
+        if (dense) top.addView(iconButton("settings", getString(R.string.wallet_details_settings), ::showSettings),
+            LinearLayout.LayoutParams(dp(48), dp(48)))
+        if (!showFeatured && favorite != null) {
+            val favoriteId = favorite.id
+            top.addView(iconButton("star", getString(R.string.wallet_details_open_favorite)) { openDetails(favoriteId) },
+                LinearLayout.LayoutParams(dp(48), dp(48)))
+        }
         top.addView(iconButton("lock", "Lock wallet", ::lock), LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(12) })
         shell.addView(top)
-        shell.addSpace(20)
-        shell.addView(label("Your wallet.", 30f, bold = true))
-        shell.addSpace(14)
-        val favorite = data.cards.find { it.id == data.favoriteId } ?: data.cards.firstOrNull()
-        favoritePanel = favorite?.let { card ->
+        shell.addSpace(12)
+        favoritePanel = favorite?.takeIf { showFeatured }?.let { card ->
+            val cardId = card.id
             column().apply {
-                val art = CardArtView(this@WalletActivity).apply {
-                    bind(card)
-                    pressMotion()
-                    contentDescription = "Open favorite card ending ${card.number.takeLast(4)}"
-                    setOnClickListener { openDetails(card.id) }
-                }
-                addView(art, LinearLayout.LayoutParams(-1, dp(154)))
+                val featured = CardDetailsView(
+                    this@WalletActivity, card, favorite = data.favoriteId == card.id, compact = true,
+                    onCopy = { key -> copyCardDetail(cardId, key) },
+                    onOpen = { openDetails(cardId) },
+                )
+                val height = (resources.configuration.screenHeightDp * .30f).toInt().coerceIn(236, 280)
+                addView(featured, LinearLayout.LayoutParams(-1, dp(height)))
                 addSpace(14)
             }.also { shell.addView(it) }
         }
@@ -315,24 +330,38 @@ open class WalletActivity : AppCompatActivity() {
         shell.addView(cards, LinearLayout.LayoutParams(-1, 0, 1f))
         shell.addSpace(10)
         val buttons = row()
-        buttons.addView(actionButton("Scan card", "scan", false) { startScan() }, LinearLayout.LayoutParams(0, dp(52), 1f))
-        buttons.addView(actionButton("Add card", "plus") { openEditor() }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(12) })
+        buttons.addView(actionButton(if (dense) getString(R.string.wallet_details_scan_short) else "Scan card", "scan", false) { startScan() },
+            LinearLayout.LayoutParams(0, dp(if (dense) 56 else 52), 1f))
+        buttons.addView(actionButton(if (dense) getString(R.string.wallet_details_add_short) else "Add card", "plus") { openEditor() },
+            LinearLayout.LayoutParams(0, dp(if (dense) 56 else 52), 1f).apply { marginStart = dp(12) })
         shell.addView(buttons)
-        shell.addSpace(12)
-        shell.addView(navigation(false))
+        if (!dense) {
+            shell.addSpace(12)
+            shell.addView(navigation(false))
+        }
         replace(shell)
     }
+
+    private fun usableWindowHeightDp(): Int {
+        val metrics = windowManager.currentWindowMetrics
+        val bars = metrics.windowInsets.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars())
+        return ((metrics.bounds.height() - bars.top - bars.bottom) / resources.displayMetrics.density).toInt()
+    }
+
+    private fun useDenseWalletLayout(): Boolean = usableWindowHeightDp() < 560 || resources.configuration.fontScale >= 1.4f
 
     private fun createBrowser(data: VaultData, compact: Boolean): CardBrowserView = CardBrowserView(
         this, data, compact,
         onOpen = ::openDetails,
         onCopy = { id, key -> copyField(id, CardShareSheet.label(key)) { CardShareSheet.value(it, key) } },
         onShare = ::openShare,
+        dense = !compact && useDenseWalletLayout(),
     )
 
     private fun showSearch() {
         val data = currentData() ?: return
         browser?.clear()
+        favoritePanel?.let(::clearSecurityGridViews)
         favoritePanel = null
         val shell = column().apply { pad(18, 14) }
         val heading = row()
@@ -376,87 +405,127 @@ open class WalletActivity : AppCompatActivity() {
         secureDialog(dialog)
     }
 
-    private fun openDetails(id: String) {
-        val card = cardById(id) ?: return
-        val body = column().apply { pad(4, 8) }
-        body.addView(CardArtView(this).apply { bind(card, currentData()?.favoriteId == card.id) }, LinearLayout.LayoutParams(-1, dp(180)))
-        body.addSpace(18)
-        fun field(title: String, valueOf: (CardRecord) -> String, mask: (String) -> String = { it }) {
-            val value = valueOf(card)
-            if (value.isBlank()) return
-            val line = row().apply { pad(12, 12); ripple() }
-            line.addView(column().apply {
-                addView(label(title.uppercase(), 10f, Palette.muted, true))
-                addSpace(8)
-                addView(label(mask(value), 16f).apply { letterSpacing = .04f })
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-            line.addView(Glyph(this, "copy"), LinearLayout.LayoutParams(dp(24), dp(24)))
-            line.contentDescription = "Copy $title"
-            line.setOnClickListener { copyField(id, title, valueOf) }
-            body.addView(line)
-        }
-        field("Card number", CardRecord::number) { "••••  ••••  ••••  ${it.takeLast(4)}" }
-        field("Expiry", CardRecord::expiry)
-        field("Security code", CardRecord::cvv) { "•••" }
-        field("Cardholder", CardRecord::holder)
-        field("Nickname", CardRecord::label)
-        field("Bank", CardRecord::bank)
-        field("Card product", CardRecord::product)
-        field("Card type", CardRecord::cardType)
-        field("Network", CardRecord::network)
-        field("Tier", CardRecord::tier)
-        if (card.securityGrid.isNotEmpty()) {
-            body.addSpace(14)
-            body.addView(label("SECURITY GRID", 10f, Palette.muted, true))
-            body.addSpace(8)
-            body.addView(SecurityGridView(this, card.securityGrid, masked = true) { letter ->
-                copyField(id, "Grid $letter") { current -> current.securityGrid[letter].orEmpty() }
-            })
-        }
-        body.addSpace(8)
-        body.addView(actionButton("Share card", "share", false) { openShare(id) }, LinearLayout.LayoutParams(-1, dp(48)))
-        body.addView(actionButton("Reveal details", primary = false) {
-            freshUnlock("Reveal card details") {
-                val current = cardById(id) ?: return@freshUnlock
-                showReveal(current)
-            }
-        }, LinearLayout.LayoutParams(-1, dp(48)))
-        body.addView(actionButton("Use as favorite", "star", false) {
-            val data = currentData() ?: return@actionButton
-            saveData(data.copy(favoriteId = id)) { activeDialog?.dismiss(); showWallet(); notice("Favorite updated") }
-        }, LinearLayout.LayoutParams(-1, dp(48)))
-        body.addView(actionButton("Edit card", primary = false) {
-            freshUnlock("Edit card details") {
-                val current = cardById(id) ?: return@freshUnlock
-                openEditor(current)
-            }
-        }, LinearLayout.LayoutParams(-1, dp(48)))
-        showDialog(cardTitle(card), body)
+    private fun copyCardDetail(id: String, key: String) {
+        val title = CardShareSheet.label(key).takeIf(String::isNotBlank) ?: return
+        copyField(id, title, dismissAfterCopy = false) { CardShareSheet.value(it, key) }
     }
 
-    private fun showReveal(card: CardRecord) {
-        val cardId = card.id
-        val body = column().apply { pad(6, 8) }
-        body.addView(label(card.number.chunked(4).joinToString("  "), 23f, bold = true))
-        body.addSpace(20)
-        body.addView(label("Expiry  ${card.expiry.ifBlank { "—" }}", 16f))
-        if (card.cvv.isNotBlank()) { body.addSpace(12); body.addView(label("Security code  ${card.cvv}", 16f)) }
-        if (card.holder.isNotBlank()) { body.addSpace(12); body.addView(label(card.holder, 16f, Palette.muted)) }
-        if (card.securityGrid.isNotEmpty()) {
-            body.addSpace(20)
-            body.addView(label("SECURITY GRID", 10f, Palette.muted, true))
-            body.addSpace(8)
-            body.addView(SecurityGridView(this, card.securityGrid, masked = false) { letter ->
-                copyField(cardId, "Grid $letter") { current -> current.securityGrid[letter].orEmpty() }
+    private fun openDetails(id: String) {
+        val card = cardById(id) ?: return
+        dismissDialogs()
+        val bounds = windowManager.currentWindowMetrics.bounds
+        val narrowCard = minOf(bounds.width() - dp(24), dp(560)) < dp(380)
+        val stackedActions = (resources.configuration.fontScale >= 1.4f && narrowCard) ||
+            bounds.width() / resources.displayMetrics.density < 330
+        val body = column().apply {
+            pad(16)
+            background = shape(Palette.background, 26)
+            isSaveEnabled = false
+            isSaveFromParentEnabled = false
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+            importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+        }
+        lateinit var details: CardDetailsView
+        val header = row()
+        header.addView(column().apply {
+            addView(label(cardTitle(card), 21f, bold = true).apply {
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
             })
+            addSpace(5)
+            addView(label(getString(if (stackedActions) R.string.wallet_details_short_identity else R.string.wallet_details_identity,
+                card.number.takeLast(4)), 12f, Palette.muted))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        val more = iconButton("more", getString(R.string.wallet_details_options)) { }
+        more.setOnClickListener { details.hide(); showCardOptions(id, more) }
+        header.addView(more, LinearLayout.LayoutParams(dp(48), dp(48)))
+        lateinit var dialog: Dialog
+        header.addView(iconButton("close", getString(R.string.wallet_details_close)) { dialog.dismiss() },
+            LinearLayout.LayoutParams(dp(48), dp(48)))
+        body.addView(header)
+        body.addSpace(12)
+        var revealButton: MaterialButton? = null
+        details = CardDetailsView(
+            this, card, favorite = currentData()?.favoriteId == id,
+            onCopy = { key ->
+                details.hide()
+                copyCardDetail(id, key)
+            },
+            onRevealChanged = { visible ->
+                val title = getString(if (visible) R.string.wallet_details_hide else R.string.wallet_details_reveal)
+                revealButton?.apply { text = title; contentDescription = title }
+            },
+        )
+        body.addView(details, LinearLayout.LayoutParams(-1, 0, 1f))
+        body.addSpace(12)
+        val actions = (if (stackedActions) column() else row()).apply { tag = "card-details-actions" }
+        revealButton = actionButton(getString(R.string.wallet_details_reveal), "eye", false) {
+            if (details.isRevealed) details.hide()
+            else freshUnlock(getString(R.string.wallet_details_reveal_prompt)) {
+                if (!details.isAttachedToWindow) return@freshUnlock
+                val current = cardById(id) ?: return@freshUnlock
+                details.reveal(current)
+            }
         }
-        val dialog = showDialog("Card details", body)
-        val expiry = Runnable { if (activeDialog === dialog) dialog.dismiss() }
+        actions.addView(revealButton, if (stackedActions) LinearLayout.LayoutParams(-1, dp(56))
+            else LinearLayout.LayoutParams(0, dp(52), 1f))
+        actions.addView(actionButton(getString(R.string.wallet_details_share), "share") {
+            details.hide()
+            openShare(id)
+        }, (if (stackedActions) LinearLayout.LayoutParams(-1, dp(56))
+            else LinearLayout.LayoutParams(0, dp(52), 1f)).apply {
+                if (stackedActions) topMargin = dp(8) else marginStart = dp(10)
+            })
+        body.addView(actions)
+        dialog = CardDetailsDialog(this, body)
         dialog.setOnDismissListener {
-            body.removeCallbacks(expiry)
-            if (activeDialog === dialog) activeDialog = null
+            cardMenu?.dismiss()
+            clearCardDialogViews(body)
         }
-        body.postDelayed(expiry, 15_000)
+        secureDialog(dialog)
+    }
+
+    private fun showCardOptions(id: String, anchor: View) {
+        if (!anchor.isAttachedToWindow || cardById(id) == null) return
+        cardMenu?.dismiss()
+        val menu = PopupMenu(this, anchor)
+        menu.menu.add(0, 1, 0, R.string.wallet_details_edit)
+        val isFavorite = currentData()?.favoriteId == id
+        menu.menu.add(0, 2, 1, if (isFavorite) R.string.wallet_details_is_favorite else R.string.wallet_details_favorite)
+            .isEnabled = !isFavorite
+        menu.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> freshUnlock(getString(R.string.wallet_details_edit)) {
+                    val current = cardById(id) ?: return@freshUnlock
+                    openEditor(current)
+                }
+                2 -> currentData()?.let { data ->
+                    saveData(data.copy(favoriteId = id)) {
+                        dismissDialogs()
+                        showWallet()
+                        notice(getString(R.string.wallet_details_favorite_updated))
+                    }
+                }
+                else -> return@setOnMenuItemClickListener false
+            }
+            true
+        }
+        menu.setOnDismissListener { if (cardMenu === menu) cardMenu = null }
+        cardMenu = menu
+        menu.show()
+    }
+
+    private fun clearCardDialogViews(view: View) {
+        view.animate().cancel()
+        view.setOnClickListener(null)
+        view.isClickable = false
+        view.isEnabled = false
+        view.contentDescription = null
+        when (view) {
+            is CardDetailsView -> view.clear()
+            is TextView -> view.text = ""
+            is ViewGroup -> for (index in 0 until view.childCount) clearCardDialogViews(view.getChildAt(index))
+        }
     }
 
     private fun openEditor(existing: CardRecord? = null, scanned: ScannedCard? = null) {
@@ -736,10 +805,10 @@ open class WalletActivity : AppCompatActivity() {
         showSearch()
     }
 
-    private fun copyField(id: String, title: String, valueOf: (CardRecord) -> String) {
+    private fun copyField(id: String, title: String, dismissAfterCopy: Boolean = true, valueOf: (CardRecord) -> String) {
         freshUnlock("Copy ${title.lowercase()}") {
             val value = cardById(id)?.let(valueOf)?.takeIf(String::isNotBlank) ?: return@freshUnlock
-            activeDialog?.dismiss()
+            if (dismissAfterCopy) activeDialog?.dismiss()
             putOnClipboard(value, title)
         }
     }
@@ -926,6 +995,7 @@ open class WalletActivity : AppCompatActivity() {
         dismissDialogs()
         browser?.clear()
         browser = null
+        favoritePanel?.let(::clearSecurityGridViews)
         favoritePanel = null
         session?.close()
         session = null
@@ -1004,6 +1074,8 @@ open class WalletActivity : AppCompatActivity() {
     }
 
     private fun dismissDialogs() {
+        cardMenu?.dismiss()
+        cardMenu = null
         dialogs.toList().forEach { dialog ->
             dialog.window?.decorView?.let(::clearSecurityGridViews)
             dialog.dismiss()
@@ -1014,6 +1086,7 @@ open class WalletActivity : AppCompatActivity() {
 
     private fun clearSecurityGridViews(view: View) {
         when (view) {
+            is CardDetailsView -> view.clear()
             is SecurityGridEditor -> view.clear()
             is SecurityGridView -> view.clear()
             is ViewGroup -> for (index in 0 until view.childCount) clearSecurityGridViews(view.getChildAt(index))
@@ -1066,7 +1139,12 @@ open class WalletActivity : AppCompatActivity() {
 
     private fun haptic(kind: Int) { root.performHapticFeedback(kind) }
     private fun notice(message: String) {
-        Snackbar.make(root, message, Snackbar.LENGTH_LONG).setBackgroundTint(Palette.raised).setTextColor(Palette.text).show()
+        val content = activeDialog?.takeIf { it.isShowing }?.window?.decorView
+            ?.findViewById<View>(android.R.id.content) ?: root
+        Snackbar.make(content, message, Snackbar.LENGTH_LONG)
+            .setBackgroundTint(Palette.raised).setTextColor(Palette.text).apply {
+                content.findViewWithTag<View>("card-details-actions")?.let(::setAnchorView)
+            }.show()
     }
     private fun cardTitle(card: CardRecord): String = CardQuery.displayName(card)
 }
