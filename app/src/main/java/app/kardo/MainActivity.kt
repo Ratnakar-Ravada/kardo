@@ -332,7 +332,7 @@ open class WalletActivity : AppCompatActivity() {
         val buttons = row()
         buttons.addView(actionButton(if (dense) getString(R.string.wallet_details_scan_short) else "Scan card", "scan", false) { startScan() },
             LinearLayout.LayoutParams(0, dp(if (dense) 56 else 52), 1f))
-        buttons.addView(actionButton(if (dense) getString(R.string.wallet_details_add_short) else "Add card", "plus") { openEditor() },
+        buttons.addView(actionButton(if (dense) getString(R.string.wallet_details_add_short) else "Add card", "plus") { chooseCardSource() },
             LinearLayout.LayoutParams(0, dp(if (dense) 56 else 52), 1f).apply { marginStart = dp(12) })
         shell.addView(buttons)
         if (!dense) {
@@ -850,10 +850,35 @@ open class WalletActivity : AppCompatActivity() {
         }
     }
 
-    private fun startScan() {
+    private fun chooseCardSource() {
+        if (session == null || busy) return
+        dismissDialogs()
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Add a card")
+            .setItems(arrayOf("Take photo", "Choose photos", "Enter manually")) { chooser, source ->
+                chooser.dismiss()
+                if (session != null && !busy) {
+                    when (source) {
+                        0 -> startScan()
+                        1 -> startScan(importPhotos = true)
+                        2 -> {
+                            haptic(HapticFeedbackConstants.CONTEXT_CLICK)
+                            openEditor()
+                        }
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .create()
+        secureDialog(dialog)
+    }
+
+    private fun startScan(importPhotos: Boolean = false) {
         if (session == null || busy) return
         haptic(HapticFeedbackConstants.CONTEXT_CLICK)
-        scanner.launch(Intent(this, ScanActivity::class.java))
+        scanner.launch(Intent(this, ScanActivity::class.java).apply {
+            if (importPhotos) putExtra(ScanActivity.EXTRA_IMPORT_PHOTOS, true)
+        })
     }
 
     private fun beginExport() {

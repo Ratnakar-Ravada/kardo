@@ -1,5 +1,5 @@
 Kardo Privacy Policy
-Effective 8 December 2026
+Effective 10 December 2026
 
 Kardo is developed by Ravada Ratnakar. This policy covers the offline Android app, package app.kardo.
 
@@ -11,7 +11,7 @@ The app has no internet permission, online account, cloud sync, advertising, ana
 
 Camera and authentication
 
-Camera permission is optional and used only when you open card scanning. Recognition runs on the device with a bundled OCR model. Captured card images are processed in memory and are not saved to your gallery or uploaded. You review recognized details before saving them. Manual entry works without camera permission, which you can revoke in Android Settings.
+Camera permission is optional and used only when you open camera scanning. You can also select up to two existing photos using the local-only Android document chooser, without granting camera or broad media/storage access. Recognition runs on the device with a bundled OCR model. Captures and selected photos are processed in memory; Kardo saves no photo copy and uploads nothing. Original photos remain in their source app. Temporary access to selected photos is not retained. You review recognized details before saving them. Manual entry works without camera permission, which you can revoke in Android Settings.
 
 Android handles biometric and phone PIN/password authentication. Kardo receives the authentication result and access to its protected cryptographic operation. It does not receive your biometric templates, fingerprint or face images, or phone PIN/password.
 

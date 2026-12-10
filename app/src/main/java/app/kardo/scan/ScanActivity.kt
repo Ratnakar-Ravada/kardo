@@ -2,10 +2,13 @@ package app.kardo.scan
 
 import android.Manifest
 import android.animation.ValueAnimator
+import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.RectF
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -56,6 +59,11 @@ class ScanActivity : ComponentActivity() {
     private lateinit var reviewButton: Button
     private lateinit var manualButton: Button
     private lateinit var frameButton: Button
+    private lateinit var sourceButton: Button
+    private var photoMode = false
+    private var pickerPending = false
+    private var photoTask: Future<*>? = null
+    private var photoDialog: AlertDialog? = null
     private val session = CardScanSession()
     private val worker = Executors.newSingleThreadExecutor()
     private val generation = AtomicInteger()
@@ -79,7 +87,23 @@ class ScanActivity : ComponentActivity() {
     private var tapFocusY = 0f
 
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startCamera() else showPermissionFallback()
+        if (!photoMode) {
+            if (granted) startCamera() else showPermissionFallback()
+        }
+    }
+
+    private val photos = registerForActivityResult(object : ActivityResultContracts.OpenMultipleDocuments() {
+        override fun createIntent(context: Context, input: Array<String>): Intent =
+            super.createIntent(context, input).apply {
+                type = "image/*"
+                addCategory(Intent.CATEGORY_OPENABLE)
+                putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+            }
+    }) { uris ->
+        if (pickerPending && !isFinishing && !isDestroyed) {
+            pickerPending = false
+            acceptPhotos(uris)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -90,6 +114,10 @@ class ScanActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.scan_activity)
         val root = findViewById<View>(R.id.scan_root)
+        root.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        root.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+        photoMode = savedInstanceState?.getBoolean(STATE_PHOTO_MODE)
+            ?: intent.getBooleanExtra(EXTRA_IMPORT_PHOTOS, false)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
@@ -114,17 +142,17 @@ class ScanActivity : ComponentActivity() {
         reviewButton = findViewById(R.id.scan_review)
         manualButton = findViewById(R.id.scan_manual)
         frameButton = findViewById(R.id.scan_frame_orientation)
+        sourceButton = findViewById(R.id.scan_source_button)
+        sourceButton.setOnClickListener {
+            if (photoMode) useCamera() else choosePhotos()
+        }
         frameButton.setOnClickListener { switchFrameOrientation() }
         findViewById<View>(R.id.scan_back).setOnClickListener { finish() }
-        manualButton.setOnClickListener {
-            generation.incrementAndGet()
-            cancelPendingFocus()
-            setResult(RESULT_OK, Intent().putExtra(EXTRA_MANUAL, true))
-            finish()
-        }
+        manualButton.setOnClickListener { enterManually() }
         reviewButton.setOnClickListener { reviewDetails() }
         captureButton.setOnClickListener {
-            if (showingSummary) prepareOtherSide()
+            if (photoMode) choosePhotos()
+            else if (showingSummary) prepareOtherSide()
             else if (!hasCameraPermission()) cameraPermission.launch(Manifest.permission.CAMERA)
             else capture()
         }
@@ -156,7 +184,10 @@ class ScanActivity : ComponentActivity() {
             updateCaptureControls()
         }
 
-        if (hasCameraPermission()) {
+        if (photoMode) {
+            showPhotoReady(if (savedInstanceState == null) R.string.photo_ready else R.string.photo_interrupted)
+            if (savedInstanceState == null) root.post { if (!isFinishing) choosePhotos() }
+        } else if (hasCameraPermission()) {
             startCamera()
         } else if (savedInstanceState == null) {
             showPermissionFallback()
@@ -174,8 +205,176 @@ class ScanActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.clear()
-        // This preference is not a card value. Collected card fields are never saved here.
+        // Only non-sensitive display preferences survive recreation. Intentionally do not
+        // persist the result registry: it can contain a pending photo URI or card result.
+        // A chooser interrupted by recreation asks for a fresh selection instead.
         outState.putBoolean(STATE_PORTRAIT_FRAME, guide.frameOrientation == CardFrameOrientation.PORTRAIT)
+        outState.putBoolean(STATE_PHOTO_MODE, photoMode)
+    }
+
+    private fun enterManually() {
+        generation.incrementAndGet()
+        photoTask?.cancel(true)
+        cancelPendingFocus()
+        setResult(RESULT_OK, Intent().putExtra(EXTRA_MANUAL, true))
+        finish()
+    }
+
+    private fun choosePhotos() {
+        if (reading || pickerPending) return
+        if (session.hasDetails) {
+            showPhotoDialog(AlertDialog.Builder(this)
+                .setTitle(R.string.photo_restart_title)
+                .setMessage(R.string.photo_restart_message)
+                .setPositiveButton(R.string.photo_choose) { _, _ -> launchPhotos() }
+                .setNegativeButton(android.R.string.cancel, null))
+        } else launchPhotos()
+    }
+
+    private fun launchPhotos() {
+        generation.incrementAndGet()
+        photoTask?.cancel(true)
+        pauseCameraForReview()
+        session.clear()
+        photoMode = true
+        reading = false
+        retry = false
+        showingSummary = false
+        showPhotoReady()
+        pickerPending = true
+        updateCaptureControls()
+        try {
+            // Local-only document selection; no storage permission or persistent grant.
+            photos.launch(arrayOf("image/*"))
+        } catch (_: RuntimeException) {
+            pickerPending = false
+            showPhotoReady(R.string.photo_picker_unavailable)
+        }
+    }
+
+    private fun showPhotoReady(@StringRes message: Int = R.string.photo_ready) {
+        showingSummary = false
+        summaryContainer.animate().cancel()
+        summaryContainer.alpha = 1f
+        summaryContainer.visibility = View.VISIBLE
+        summary.text = getString(R.string.photo_intro)
+        guide.visibility = View.INVISIBLE
+        previewView.visibility = View.INVISIBLE
+        status.setText(message)
+        updateCaptureControls()
+    }
+
+    private fun useCamera() {
+        if (reading || pickerPending) return
+        photoMode = false
+        showingSummary = false
+        summary.text = ""
+        summaryContainer.visibility = View.GONE
+        previewView.visibility = View.VISIBLE
+        guide.visibility = View.VISIBLE
+        retry = false
+        if (hasCameraPermission()) startCamera() else {
+            showPermissionFallback()
+            cameraPermission.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun acceptPhotos(selected: List<Uri>) {
+        val uris = selected.distinct()
+        if (uris.isEmpty()) {
+            showPhotoReady(R.string.photo_cancelled)
+            return
+        }
+        if (uris.size > 2 || uris.any { it.scheme != "content" }) {
+            showPhotoReady(R.string.photo_selection_limit)
+            return
+        }
+        val captureGeneration = generation.incrementAndGet()
+        reading = true
+        status.setText(R.string.scan_reading)
+        summary.setText(R.string.photo_processing)
+        captureButton.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        updateCaptureControls()
+        photoTask = worker.submit {
+            val cancelled = { generation.get() != captureGeneration || Thread.currentThread().isInterrupted }
+            val results = mutableListOf<CardScanFields?>()
+            try {
+                // Decode and recognise one side at a time, never holding two bitmaps/engines.
+                for (uri in uris) {
+                    if (cancelled()) return@submit
+                    val bitmap = ImportedCardImage.decode(contentResolver, uri, cancelled)
+                    if (bitmap == null) results += null else try {
+                        results += CardOcr.read(this, bitmap, needNumber = results.none {
+                            it != null && CardScanAssessment.assess(it) == CardScanAssessment.Result.CARD_DETAILS
+                        }, cancelled = cancelled)
+                    } finally {
+                        bitmap.recycle()
+                    }
+                }
+                if (!cancelled()) runOnUiThread { completePhotos(captureGeneration, results) }
+            } catch (_: IOException) {
+                runOnUiThread { photoEngineFailed(captureGeneration) }
+            } catch (_: RuntimeException) {
+                runOnUiThread { photoEngineFailed(captureGeneration) }
+            } catch (_: LinkageError) {
+                runOnUiThread { photoEngineFailed(captureGeneration) }
+            } catch (_: OutOfMemoryError) {
+                runOnUiThread { photoEngineFailed(captureGeneration) }
+            }
+        }
+    }
+
+    private fun photoEngineFailed(captureGeneration: Int) {
+        if (!isCurrent(captureGeneration)) return
+        reading = false
+        showPhotoReady(R.string.scan_engine_unavailable)
+    }
+
+    private fun completePhotos(captureGeneration: Int, results: List<CardScanFields?>) {
+        if (!isCurrent(captureGeneration)) return
+        reading = false
+        val useful = results.filterNotNull().filter {
+            CardScanAssessment.assess(it) != CardScanAssessment.Result.UNRECOGNIZED
+        }
+        if (useful.isEmpty()) {
+            val unreadable = results.all { it == null }
+            showPhotoReady(if (unreadable) R.string.photo_unreadable_message else R.string.photo_unrecognized_message)
+            captureButton.performHapticFeedback(HapticFeedbackConstants.REJECT)
+            showPhotoDialog(AlertDialog.Builder(this)
+                .setTitle(if (unreadable) R.string.photo_unreadable_title else R.string.photo_unrecognized_title)
+                .setMessage(if (unreadable) R.string.photo_unreadable_message else R.string.photo_unrecognized_message)
+                .setPositiveButton(R.string.photo_choose) { _, _ -> choosePhotos() }
+                .setNegativeButton(R.string.scan_manual) { _, _ -> enterManually() }
+                .setNeutralButton(android.R.string.cancel, null))
+            return
+        }
+        var differentCard = false
+        var conflicts = false
+        useful.forEach {
+            val merged = session.merge(it)
+            differentCard = differentCard || merged.differentCard
+            conflicts = conflicts || merged.conflicts.isNotEmpty()
+        }
+        retry = differentCard || conflicts || useful.size < results.size || session.fields.number == null
+        status.setText(when {
+            differentCard -> R.string.scan_different_card
+            conflicts -> R.string.photo_conflicts
+            useful.size < results.size -> R.string.photo_partial_import
+            session.fields.number == null -> R.string.photo_missing_number
+            else -> R.string.photo_found
+        })
+        captureButton.performHapticFeedback(if (retry) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.CONFIRM)
+        showSummary()
+        updateCaptureControls()
+    }
+
+    private fun showPhotoDialog(builder: AlertDialog.Builder) {
+        photoDialog?.dismiss()
+        photoDialog = builder.create().also {
+            it.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            it.window?.setHideOverlayWindows(true)
+            it.show()
+        }
     }
 
     private fun switchFrameOrientation() {
@@ -202,6 +401,10 @@ class ScanActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (photoMode || pickerPending) {
+            updateCaptureControls()
+            return
+        }
         if (showingSummary) {
             updateCaptureControls()
             return
@@ -216,15 +419,17 @@ class ScanActivity : ComponentActivity() {
     }
 
     private fun startCamera() {
-        if (starting || camera != null || showingSummary || isFinishing || isDestroyed) return
+        if (photoMode || pickerPending || starting || camera != null || showingSummary || isFinishing || isDestroyed) return
         starting = true
         status.setText(R.string.scan_starting)
         updateCaptureControls()
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
-            if (!showingSummary && !isFinishing && !isDestroyed) {
+            if (!photoMode && !pickerPending && !showingSummary && !isFinishing && !isDestroyed &&
+                lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                 previewView.doOnLayout {
-                    if (!showingSummary && !isFinishing && !isDestroyed) {
+                    if (!photoMode && !pickerPending && !showingSummary && !isFinishing && !isDestroyed &&
+                        lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                         try {
                             bindCamera(providerFuture.get())
                         } catch (_: Exception) {
@@ -293,7 +498,7 @@ class ScanActivity : ComponentActivity() {
     }
 
     private fun rebindIfViewportChanged() {
-        if (camera == null || isFinishing || isDestroyed || previewView.width == 0 || previewView.height == 0) return
+        if (photoMode || pickerPending || camera == null || isFinishing || isDestroyed || previewView.width == 0 || previewView.height == 0) return
         if (boundPreviewWidth == previewView.width && boundPreviewHeight == previewView.height) return
         if (pendingRebind == null) {
             generation.incrementAndGet()
@@ -602,7 +807,7 @@ class ScanActivity : ComponentActivity() {
     }
 
     private fun updateCaptureControls() {
-        val showPermission = !hasCameraPermission()
+        val showPermission = !photoMode && !hasCameraPermission()
         val hasDetails = session.hasDetails
         val portrait = guide.frameOrientation == CardFrameOrientation.PORTRAIT
         val currentFrame = getString(if (portrait) R.string.scan_frame_portrait else R.string.scan_frame_landscape)
@@ -611,11 +816,14 @@ class ScanActivity : ComponentActivity() {
         frameButton.stateDescription = currentFrame
         frameButton.contentDescription = getString(R.string.scan_frame_switch, currentFrame, nextFrame)
         frameButton.isSelected = portrait
+        frameButton.visibility = if (photoMode) View.GONE else View.VISIBLE
         frameButton.isEnabled = !reading
         frameButton.alpha = if (frameButton.isEnabled) 1f else .4f
-        captureButton.isEnabled = !starting && !reading && (showPermission || showingSummary || streaming)
+        captureButton.isEnabled = !starting && !reading && !pickerPending && (photoMode || showPermission || showingSummary || streaming)
         captureButton.alpha = if (captureButton.isEnabled) 1f else 0.40f
         captureButton.setText(when {
+            photoMode && hasDetails -> R.string.photo_choose_again
+            photoMode -> R.string.photo_choose
             showPermission -> R.string.scan_permission_button
             showingSummary && retry -> R.string.scan_retake_same_card
             showingSummary -> R.string.scan_other_side
@@ -625,11 +833,16 @@ class ScanActivity : ComponentActivity() {
         })
         captureButton.setBackgroundResource(if (hasDetails) R.drawable.scan_button_secondary else R.drawable.scan_button_primary)
         captureButton.setTextColor(if (hasDetails) Color.rgb(236, 246, 250) else Color.rgb(8, 36, 30))
-        reviewButton.visibility = if (hasDetails) View.VISIBLE else View.INVISIBLE
+        reviewButton.visibility = if (hasDetails) View.VISIBLE else View.GONE
         reviewButton.isEnabled = !reading
         reviewButton.alpha = if (reviewButton.isEnabled) 1f else 0.40f
-        manualButton.visibility = if (hasDetails) View.INVISIBLE else View.VISIBLE
-        torchButton.isEnabled = streaming && !reading && !showingSummary
+        findViewById<View>(R.id.scan_source_actions).visibility = if (hasDetails) View.GONE else View.VISIBLE
+        manualButton.isEnabled = !reading && !pickerPending
+        sourceButton.setText(if (photoMode) R.string.photo_use_camera else R.string.photo_choose)
+        sourceButton.isEnabled = !reading && !pickerPending
+        sourceButton.visibility = View.VISIBLE
+        if (photoMode) torchButton.visibility = View.GONE
+        torchButton.isEnabled = !photoMode && streaming && !reading && !showingSummary
         torchButton.alpha = if (torchButton.isEnabled) 1f else 0.40f
     }
 
@@ -637,10 +850,15 @@ class ScanActivity : ComponentActivity() {
         ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
     private fun isCurrent(captureGeneration: Int) =
-        generation.get() == captureGeneration && !isFinishing && !isDestroyed
+        generation.get() == captureGeneration && !isFinishing && !isDestroyed &&
+            lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
 
     override fun onStop() {
         generation.incrementAndGet()
+        photoTask?.cancel(true)
+        photoTask = null
+        photoDialog?.dismiss()
+        photoDialog = null
         cancelPendingFocus()
         if (pendingRebind != null) {
             pendingRebind?.let { previewView.removeCallbacks(it) }
@@ -667,6 +885,8 @@ class ScanActivity : ComponentActivity() {
         summaryContainer.visibility = View.GONE
         guide.visibility = View.VISIBLE
         status.text = liveGuideMessage()
+        pauseCameraForReview()
+        if (photoMode) showPhotoReady()
         updateCaptureControls()
         super.onStop()
     }
@@ -675,11 +895,13 @@ class ScanActivity : ComponentActivity() {
         generation.incrementAndGet()
         cancelPendingFocus()
         cameraProvider?.unbind(*listOfNotNull(preview, imageCapture).toTypedArray())
-        worker.shutdown()
+        photoTask?.cancel(true)
+        worker.shutdownNow()
         super.onDestroy()
     }
 
     companion object {
+        const val EXTRA_IMPORT_PHOTOS = "app.kardo.scan.IMPORT_PHOTOS"
         const val EXTRA_SECURITY_GRID = "app.kardo.scan.SECURITY_GRID"
         const val EXTRA_BANK = "app.kardo.scan.BANK"
         const val EXTRA_PRODUCT = "app.kardo.scan.PRODUCT"
@@ -694,5 +916,6 @@ class ScanActivity : ComponentActivity() {
         private const val FOCUS_TIMEOUT_MS = 850L
         private const val VIEWPORT_SETTLE_MS = 180L
         private const val STATE_PORTRAIT_FRAME = "scan.portraitFrame"
+        private const val STATE_PHOTO_MODE = "scan.photoMode"
     }
 }
