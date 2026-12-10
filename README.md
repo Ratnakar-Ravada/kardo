@@ -5,6 +5,7 @@ A private Android card wallet that makes everyday details quick to reach. Save a
 ## Use
 
 - Create your wallet using a strong biometric or your phone’s PIN/password.
+- Tap Add card to take a photo, choose existing card photos, or enter details manually. If recognition cannot identify card details, choose another image or continue manually.
 - Choose Portrait or Landscape to fit the full card, then scan both sides. Recognition handles numbers split across 2–4 rows and retries rotated text when needed. Review card fields and printed bank/network/tier suggestions before saving. Manual entry requires only the number.
 - Scan the letter-and-number security grid on a debit card’s reverse. Review each cell, keep leading zeros, and copy cells individually after authentication. The optional grid editor stays collapsed until needed.
 - Search by keyword or full/partial card number after unlocking. Group and combine filters by bank, card product, type, network, or tier. Groups and cards sort A–Z.
@@ -16,7 +17,7 @@ A private Android card wallet that makes everyday details quick to reach. Save a
 
 ## Privacy
 
-Kardo has no internet permission, account, telemetry, or background service. All saved card fields and custom options are encrypted with AES-256-GCM. Search runs inside the authenticated session and has no separate search index or history. Android Keystore protects the vault key and requires authentication. Vault files are excluded from automatic cloud backups and device transfers. Camera captures stay in memory, and screenshots, insecure display capture, and Recents previews are protected using Android controls.
+Kardo has no internet permission, account, telemetry, or background service. All saved card fields and custom options are encrypted with AES-256-GCM. Search runs inside the authenticated session and has no separate search index or history. Android Keystore protects the vault key and requires authentication. Vault files are excluded from automatic cloud backups and device transfers. Camera captures and selected photos are processed offline in memory; Kardo never saves a photo copy. Original photos remain in your gallery or source app. Screenshots, insecure display capture, and Recents previews are protected using Android controls.
 
 The landing page shows the offline guarantee and links to Kardo’s Android app settings. Internet access is already absent; Android does not offer a universal per-app internet toggle that Kardo can switch itself.
 

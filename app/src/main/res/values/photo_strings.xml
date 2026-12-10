@@ -1,0 +1,22 @@
+<resources>
+    <string name="photo_choose">Choose photos</string>
+    <string name="photo_choose_again">Choose photos again</string>
+    <string name="photo_use_camera">Use camera</string>
+    <string name="photo_ready">Choose up to two photos of the same card.</string>
+    <string name="photo_intro">Add a card from photos\n\nSelect the front, back, or both together. Kardo reads them on this device, without internet or uploads.\n\nYou review the details before saving. Kardo keeps no photo copy; the originals stay in their source app.</string>
+    <string name="photo_processing">Reading your photos offline…\n\nFront and back are processed one at a time to keep memory use low. Photos are discarded after reading.</string>
+    <string name="photo_cancelled">No photo selected. Choose photos or enter details manually.</string>
+    <string name="photo_interrupted">Photo selection was interrupted. Choose photos again or enter details manually.</string>
+    <string name="photo_picker_unavailable">The photo chooser is unavailable. Enter details manually or try again.</string>
+    <string name="photo_selection_limit">Select one or two photos of the same card, front and back.</string>
+    <string name="photo_restart_title">Start a new photo scan?</string>
+    <string name="photo_restart_message">This replaces the current scan. Select the front and back together to combine their details.</string>
+    <string name="photo_unrecognized_title">No card details found</string>
+    <string name="photo_unrecognized_message">We couldn’t recognise a card in these photos. They may not show a card, or the details may be unclear. Choose clearer photos or enter the card details manually.</string>
+    <string name="photo_unreadable_title">Couldn’t open photo</string>
+    <string name="photo_unreadable_message">Use a still JPEG, PNG, WebP, HEIF or AVIF photo under 20 MB. The photo must be available on this device. You can also enter the details manually.</string>
+    <string name="photo_conflicts">Some details differ between photos. Earlier values were kept. Check every field before saving.</string>
+    <string name="photo_partial_import">Some photos had no readable card details. Review the details found and fill in anything missing.</string>
+    <string name="photo_missing_number">Only partial card details were found. Review and enter the card number manually, or choose front and back photos together.</string>
+    <string name="photo_found">Card details found. Review and correct every field before saving.</string>
+</resources>

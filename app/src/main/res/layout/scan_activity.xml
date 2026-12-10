@@ -187,12 +187,35 @@
             android:textAllCaps="false"
             android:textColor="#08241E"
             android:textSize="15sp"
-            android:visibility="invisible" />
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/scan_source_actions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/scan_source_button"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="52dp"
+            android:minWidth="48dp"
+            android:paddingHorizontal="8dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:backgroundTint="@null"
+            android:text="@string/photo_choose"
+            android:textAllCaps="false"
+            android:textColor="#A8C7FA"
+            android:textSize="15sp" />
 
         <Button
             android:id="@+id/scan_manual"
-            android:layout_width="match_parent"
+            android:saveEnabled="false"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:minHeight="52dp"
             android:minWidth="48dp"
             android:maxLines="1"
@@ -205,5 +228,6 @@
             android:textAllCaps="false"
             android:textColor="#ABCCC5"
             android:textSize="15sp" />
+        </LinearLayout>
     </FrameLayout>
 </LinearLayout>

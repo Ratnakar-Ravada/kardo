@@ -10,7 +10,7 @@
 
 Keep everyday card details close with Kardo, an offline card wallet for Android 12 and newer.
 
-Save a card number and add optional expiry, name, nickname, security code or letter-and-number security grid. Scan both sides with your camera, review the recognized details and save. Card recognition runs on your phone with a bundled model.
+Save a card number and add optional expiry, name, nickname, security code or letter-and-number security grid. Scan both sides with your camera or choose existing front and back photos from your device. Review the recognized details before saving, or enter them manually if a photo cannot be identified. Card recognition runs on your phone with a bundled model; Kardo saves no photo copy.
 
 Find the right card quickly
 
@@ -63,7 +63,7 @@ Kardo uses the review device's Android authentication. It has no app account, se
 4. Review search, grouping, filters, card details and individual copying. Authentication prompts use the review device's screen lock each time.
 5. From **Settings**, add the search widget or use the Android launcher's widget picker. Open it, authenticate, search and press the keyboard Search action to show compact results.
 6. For sharing, tap **Share** beside a card, select fields, authenticate and choose an app. Use only the synthetic record.
-7. Camera permission is optional. Tap **Scan card** and allow it to review the local scanner, or use manual entry without camera access.
+7. Camera permission is optional. Tap **Scan card** for the camera, or **Add card → Choose photos** for local photo import without camera access. Review extracted fields before saving; unclear or non-card images offer manual entry.
 8. The privacy policy is accessible on the initial screen and in **Settings**. Leaving Kardo locks the wallet.
 
 No credentials need to be supplied by the developer. A reviewer's device credential must never be sent to the developer.
@@ -88,4 +88,4 @@ Sources — [Google Play User Data policy](https://support.google.com/googleplay
 
 ## Release notes
 
-Initial closed test of Kardo's offline card wallet, including local card scanning, protected search and copy, flexible grouping and filters, a compact search widget, selected-field sharing, and encrypted backup and restore.
+Import existing card photos entirely offline. Choose front and back together, review extracted details, or enter them manually when a photo is unclear or does not appear to contain a card. Photo imports support rotation and large-image downsampling, without broad media permissions or saved photo copies.

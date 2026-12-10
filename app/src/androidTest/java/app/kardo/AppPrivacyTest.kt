@@ -33,6 +33,15 @@ class AppPrivacyTest {
         val info = packageInfo(PackageManager.GET_PERMISSIONS)
 
         assertFalse(Manifest.permission.INTERNET in info.requestedPermissions.orEmpty())
+        val mediaPermissions = setOf(
+            Manifest.permission.READ_MEDIA_IMAGES,
+            Manifest.permission.READ_MEDIA_VIDEO,
+            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+            Manifest.permission.READ_EXTERNAL_STORAGE,
+            Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            Manifest.permission.MANAGE_EXTERNAL_STORAGE,
+        )
+        assertTrue("Photo import must use only the selected URI grants", info.requestedPermissions.orEmpty().none { it in mediaPermissions })
         assertEquals(0, context.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP)
         val providers = packageInfo(PackageManager.GET_PROVIDERS or PackageManager.GET_META_DATA).providers.orEmpty()
         assertFalse(providers.any { it.metaData?.containsKey("androidx.emoji2.text.EmojiCompatInitializer") == true })
